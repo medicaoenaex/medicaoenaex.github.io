@@ -1087,7 +1087,7 @@ async function usePoly(p){if(saveT)commit();P=p;mem[p.id]=p;lsSet('tz-last',p.id
 
 /* ---------- PDF import ---------- */
 function openPdfSheet(){openSheet(`<div class="shead"><h2>Abrir croqui em PDF</h2><button class="x" aria-label="Fechar">✕</button></div>
-  <p class="muted">O app acha os furos (pontos amarelos ou verdes) no PDF de temporização e lê o tempo de cada um. Depois é só marcar os círculos. <b>Versão 29</b></p>
+  <p class="muted">O app acha os furos (pontos amarelos ou verdes) no PDF de temporização e lê o tempo de cada um. Depois é só marcar os círculos. <b>Versão 30</b></p>
   <div class="row"><button class="ibtn pri" id="oPick">Escolher PDF</button></div>`);$('#oPick').onclick=()=>{$('#fPdf').click()}}
 $('#bOpen').onclick=openPdfSheet;$('#bPolys').onclick=polySheet;$('#bSum').onclick=()=>P&&sumSheet();
 $('#fPdf').onchange=async e=>{const f=e.target.files[0];e.target.value='';if(!f)return;closeSheet();
@@ -1196,8 +1196,8 @@ const TZ_ADV=7,TZ_FX=6,TZ_FY=10,TZ_H=10;
 async function tzRender(page,zs){const vp1=page.getViewport({scale:1});const Zs=zs||page.tzZs||Math.min(192/72,2600/Math.max(vp1.width,vp1.height));const v=page.getViewport({scale:Zs});
   const c=document.createElement('canvas');c.width=Math.round(v.width);c.height=Math.round(v.height);const x=c.getContext('2d',{willReadFrequently:true});x.fillStyle='#fff';x.fillRect(0,0,c.width,c.height);
   await page.render({canvasContext:x,viewport:v}).promise;const W=c.width,H=c.height,d=x.getImageData(0,0,W,H).data;c.width=c.height=0;
-  const N=W*H,ink=new Float32Array(N),yel=new Uint8Array(N);
-  for(let i=0,o=0;i<N;i++,o+=4){const r=d[o],g=d[o+1],b=d[o+2];if((r>200&&g>180&&b<120)||(g>170&&r<130&&b<130&&g-r>70))yel[i]=1;const v2=(b-Math.max(r,g)-20)/120;ink[i]=v2<=0?0:v2>=1?1:v2}
+  const N=W*H,ink=new Float32Array(N),yel=new Uint8Array(N),L=!!page.tzLoose;
+  for(let i=0,o=0;i<N;i++,o+=4){const r=d[o],g=d[o+1],b=d[o+2];if((r>200&&g>180&&b<120)||(L&&r>150&&g>90&&b<100&&r-b>100)||(g>170&&r<130&&b<130&&g-r>70))yel[i]=1;const v2=(b-Math.max(r,g)-20)/120;ink[i]=v2<=0?0:v2>=1?1:v2}
   /* lines drawn across a dot split it in two: fill thin gaps (up to 3 px) that have yellow on both sides */
   for(let pass=0;pass<2;pass++){const add=[];for(let y=3;y<H-3;y++)for(let x=3;x<W-3;x++){const i=y*W+x;if(yel[i])continue;
       const v=(yel[i-W]||yel[i-2*W]||yel[i-3*W])&&(yel[i+W]||yel[i+2*W]||yel[i+3*W]),h=(yel[i-1]||yel[i-2]||yel[i-3])&&(yel[i+1]||yel[i+2]||yel[i+3]);if(v||h)add.push(i)}
@@ -1241,7 +1241,7 @@ function tzKBest(sc,K){let beam=[['',0]];for(let k=0;k<sc.length;k++){const nb=[
 async function tzHoles(doc){let best=null;
   const scorer=(R,smp)=>(ox,oy,mc,sp)=>{let c=0;for(const d of smp){const r=tzRead(R,d,[ox,oy],sp||0,mc);c+=r&&r.sc.length>=2?Math.min(r.tot,8)+(4-Math.min(4,r.sc.length))*1.5:14}return c};
   /* 1) every page: find the dots and roughly where their times are; the clean page reads best */
-  for(let p=1;p<=Math.min(doc.numPages,6);p++){const page=await doc.getPage(p);let R=await tzRender(page);let dots=tzDots(R);if(dots.length<10)continue;
+  for(let p=1;p<=Math.min(doc.numPages,6);p++){const page=await doc.getPage(p);let R=await tzRender(page);let dots=tzDots(R);/* plans saved smaller (compressed PDF) have tiny dots whose yellow fades to orange: look again, less strict */{const k0=page.tzDot;page.tzDot=(k0||1)*.45;page.tzLoose=1;const R2=await tzRender(page,R.Zs),d2=tzDots(R2);if(d2.length>=10&&d2.length>dots.length*1.15+5){R=R2;dots=d2}else{page.tzLoose=0;if(k0)page.tzDot=k0;else delete page.tzDot}}if(dots.length<10)continue;
     /* the digits are read at the size they were learnt (about 10 px tall): render again if this plan draws them bigger or smaller */
     const dh=tzDigitH(R);if(dh&&Math.abs(dh/TZ_H-1)>.08){R=await tzRender(page,R.Zs*TZ_H/dh);dots=tzDots(R);if(dots.length<10)continue}
     const dss=dots.map(d=>d.s).sort((a,b)=>a-b),rdp=dss[dss.length>>1]/2;
@@ -1296,6 +1296,14 @@ async function tzHoles(doc){let best=null;
   if(NL===1){const cnt=new Map();holes.forEach(h=>h.t!=null&&cnt.set(h.t,(cnt.get(h.t)||0)+1));const dupN=[...cnt.values()].filter(v=>v>1).length;
   if(dupN&&dupN<=.04*holes.length){const used=new Set(holes.map(h=>h.t));[...cnt].filter(([,v])=>v>1).forEach(([t])=>{const g=holes.filter(h=>h.t===t).sort((a,b)=>a.cost-b.cost);
       g.slice(1).forEach(h=>{const n=h.sc.length;let b=null;const lo=n>1?10**(n-1):0;for(let v=Math.ceil(lo/m)*m;v<10**n;v+=m){if(used.has(v))continue;let c=0,x=v;for(let k=n-1;k>=0;k--){c+=h.sc[k][x%10];x=(x/10)|0}if(!b||c<b[1])b=[v,c]}if(b&&b[1]<h.cost+3){h.t=b[0];h.cost=b[1];used.add(b[0])}})})}}
+  /* times along a row step by the same few delays (17, 42, 80 ms…): a time that steps by none of them from any neighbour was misread
+     (often a line crossing a digit): take the closest-scoring other reading that does */
+  if(NL===1){const rd=holes.filter(h=>h.t!=null&&h.sc);if(rd.length>=20){const nb=rd.map(h=>rd.filter(q=>q!==h).map(q=>[Math.hypot(q.cx-h.cx,q.cy-h.cy),q]).sort((a,b)=>a[0]-b[0]).slice(0,4).map(e=>e[1]));
+      const cnt={};rd.forEach((h,i)=>nb[i].forEach(q=>{const g=Math.abs(q.t-h.t);if(g)cnt[g]=(cnt[g]||0)+1}));const F=new Set(Object.entries(cnt).filter(([,c])=>c>=Math.max(6,.03*rd.length)).map(([g])=>+g));
+      const fits=(h,v,i)=>nb[i].some(q=>F.has(Math.abs(q.t-v)));
+      if(F.size)for(let pass=0;pass<2;pass++){const used=new Set(holes.map(h=>h.t));rd.forEach((h,i)=>{if(fits(h,h.t,i))return;const base=tzCostOf(h.sc,h.t);let b=null;
+        for(const[v]of tzKBest(h.sc,40)){if(v===h.t||used.has(v)||v%m)continue;const c=tzCostOf(h.sc,v);if(c>base+10)continue;if(fits(h,v,i)&&(!b||c<b[1]))b=[v,c]}
+        if(b){used.delete(h.t);h.t=b[0];h.cost=b[1];used.add(b[0])}})}}}
   /* dots with no time at all, far away from every other hole, are not holes (bits of a title bar, legend…) */
   {const rd2=holes.filter(h=>h.t!=null);if(rd2.length>10){const nn=rd2.map(h=>{let b=1e9;for(const q of rd2)if(q!==h){const d=Math.hypot(q.cx-h.cx,q.cy-h.cy);if(d<b)b=d}return b}).sort((a,b)=>a-b),md=nn[nn.length>>1];
     for(let i=holes.length-1;i>=0;i--){const h=holes[i];if(h.t!=null)continue;let b=1e9;for(const q of rd2){const d=Math.hypot(q.cx-h.cx,q.cy-h.cy);if(d<b)b=d}if(b>2.5*md)holes.splice(i,1)}}}
