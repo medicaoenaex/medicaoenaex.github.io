@@ -1,0 +1,7 @@
+{
+  "name": "testes-app-desmonte",
+  "private": true,
+  "description": "Teste automático do Carregamento de Campo, Medição Enaex e Temporização antes de publicar",
+  "scripts": { "test": "node testar-app.mjs" },
+  "dependencies": { "playwright": "1.63.0" }
+}

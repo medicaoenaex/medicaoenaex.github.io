@@ -706,7 +706,7 @@ function renderHome(){
   h+=`<div class="card" id="bkpCard">${bkpCardHTML()}</div>`;
   h+=`<p class="mut" style="text-align:center;margin:4px 0 12px">Versão ${APP_VER}</p>`;
   $('#app').innerHTML=h;
-  $('#novo').onclick=()=>go('novo');$('#goCam').onclick=abrirOperador;$('#goInd').onclick=()=>go('indic');
+  $('#novo').onclick=()=>go('novo');$('#goCam').onclick=()=>abrirOperador();$('#goInd').onclick=()=>go('indic');
   document.querySelectorAll('.poly').forEach(el=>el.onclick=()=>{mapScroll.x=mapScroll.y=0;pincel=null;selMode=false;selSet.clear();gpsStop();S.cur=el.dataset.id;save();tab='mapa';go('poly');});
   bindBkpCard();bindSyncBox();bindVozCard();
   if($('#painel'))bindPainel();
@@ -922,7 +922,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-02.2';
+const APP_VER='2026-12-02.3';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){

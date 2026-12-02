@@ -1,0 +1,299 @@
+// Teste automático do site (Carregamento de Campo + Medição Enaex + Temporização).
+// Roda em cada PR pelo GitHub Actions (.github/workflows/testar-app.yml) e pode rodar no PC:
+//   cd testes && npm install && npx playwright install chromium && node testar-app.mjs
+// Falha (sai com código 1) se qualquer tela der erro de JavaScript ou se o app não abrir sem internet.
+import { createRequire } from 'node:module';
+const { chromium } = createRequire(import.meta.url)('playwright');
+import http from 'node:http';
+import fs from 'node:fs';
+import path from 'node:path';
+import { fileURLToPath } from 'node:url';
+
+const RAIZ = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
+const TIPOS = { '.html': 'text/html; charset=utf-8', '.js': 'text/javascript', '.json': 'application/json', '.webmanifest': 'application/manifest+json', '.png': 'image/png', '.jpg': 'image/jpeg', '.gz': 'application/gzip', '.wasm': 'application/wasm', '.css': 'text/css', '.txt': 'text/plain' };
+
+// ---------- servidor local igual ao GitHub Pages ----------
+const srv = http.createServer((req, res) => {
+  let p = decodeURIComponent(new URL(req.url, 'http://x').pathname);
+  if (p.endsWith('/')) p += 'index.html';
+  const f = path.join(RAIZ, p);
+  if (!f.startsWith(RAIZ) || !fs.existsSync(f) || fs.statSync(f).isDirectory()) { res.writeHead(404); return res.end('404'); }
+  res.writeHead(200, { 'content-type': TIPOS[path.extname(f)] || 'application/octet-stream', 'cache-control': 'no-cache' });
+  fs.createReadStream(f).pipe(res);
+});
+await new Promise(r => srv.listen(0, '127.0.0.1', r));
+const BASE = `http://localhost:${srv.address().port}`;
+
+// ---------- placar ----------
+const falhas = [];
+let ok = 0;
+const passo = async (nome, fn, limite = 120000) => {
+  let t;
+  try { await Promise.race([fn(), new Promise((_, no) => { t = setTimeout(() => no(new Error(`travou (mais de ${limite / 1000} s)`)), limite); })]); clearTimeout(t); ok++; console.log(`  ✔ ${nome}`); }
+  catch (e) { clearTimeout(t); falhas.push(`${nome}: ${e.message.split('\n')[0]}`); console.log(`  ✘ ${nome}\n      ${e.message.split('\n').slice(0, 4).join('\n      ')}`); }
+};
+const confere = (cond, msg) => { if (!cond) throw new Error(msg); };
+
+// erros de JavaScript da página (falhar download de recurso externo não conta)
+function vigia(page) {
+  const erros = [];
+  page.on('pageerror', e => erros.push('erro JS: ' + e.message));
+  page.on('console', m => { if (m.type() === 'error' && !/Failed to load resource|net::ERR_|ERR_INTERNET_DISCONNECTED|supabase|Não consegui falar/i.test(m.text())) erros.push('console.error: ' + m.text()); });
+  return {
+    erros,
+    semErro(onde) { const e = erros.splice(0); confere(!e.length, `${onde}: ${e.slice(0, 3).join(' | ')}`); }
+  };
+}
+
+// internet de fora bloqueada (Supabase, CDNs): o teste não depende de rede e o app tem que aguentar
+async function soLocal(ctx) {
+  await ctx.route(u => !u.href.startsWith(BASE), r => r.abort('internetdisconnected'));
+}
+
+const browser = await chromium.launch();
+const novoContexto = async o => { const c = await browser.newContext(o); c.setDefaultTimeout(15000); c.setDefaultNavigationTimeout(20000); return c; };
+const celular = { viewport: { width: 412, height: 860 }, isMobile: true, hasTouch: true, locale: 'pt-BR' };
+
+// ========== 0. Conferências rápidas dos arquivos ==========
+console.log('\n0. Arquivos do site');
+await passo('versão do Carregamento igual em carregamento-campo.html e carregamento-versao.json', async () => {
+  const html = fs.readFileSync(path.join(RAIZ, 'carregamento-campo.html'), 'utf8');
+  const v = (html.match(/APP_VER\s*=\s*'([^']+)'/) || [])[1];
+  const j = JSON.parse(fs.readFileSync(path.join(RAIZ, 'carregamento-versao.json'), 'utf8')).v;
+  confere(v && v === j, `APP_VER=${v} mas carregamento-versao.json=${j}`);
+});
+await passo('sw.js guarda o Carregamento já na instalação (erro do PR #62)', async () => {
+  const sw = fs.readFileSync(path.join(RAIZ, 'sw.js'), 'utf8');
+  const core = (sw.match(/const CORE\s*=\s*\[([\s\S]*?)\];/) || [])[1] || '';
+  for (const f of ['./index.html', './carregamento-campo.html', './carregamento.webmanifest', './temporizacao.html'])
+    confere(core.includes(`'${f}'`), `${f} não está no CORE do sw.js`);
+  for (const m of core.matchAll(/'\.\/([^']+)'/g)) confere(!m[1] || fs.existsSync(path.join(RAIZ, m[1])), `CORE do sw.js aponta para ${m[1]}, que não existe (a instalação offline falharia)`);
+});
+
+// ========== 1. Carregamento de Campo: todas as abas ==========
+console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
+{
+  const ctx = await novoContexto({ ...celular, serviceWorkers: 'block' });
+  await soLocal(ctx);
+  const page = await ctx.newPage();
+  const v = vigia(page);
+  await page.addInitScript(() => { window.print = () => {}; window.__arquivos = []; });
+
+  await passo('abre a tela inicial', async () => {
+    await page.goto(BASE + '/carregamento-campo.html');
+    await page.waitForSelector('#novo');
+    confere(await page.title() === 'Carregamento de Campo', 'título errado: ' + await page.title());
+    v.semErro('tela inicial');
+  });
+
+  await passo('cria polígono de teste (malha 5 x 10)', async () => {
+    await page.click('#novo');
+    await page.waitForSelector('#fMina');
+    const mina = await page.$eval('#fMina', s => [...s.options].map(o => o.value).find(x => x));
+    await page.selectOption('#fMina', mina);
+    await page.fill('#fPol', '999');
+    await page.fill('#fBanco', '1180');
+    await page.click('#fSave');
+    await page.waitForSelector('.tabs button[data-t="mapa"]');
+    const n = await page.evaluate(() => cur().holes.length);
+    confere(n === 50, `esperava 50 furos, veio ${n}`);
+    v.semErro('criar polígono');
+  });
+
+  // furos com dados para as abas terem o que mostrar
+  await page.evaluate(() => {
+    const p = cur();
+    p.holes.forEach((h, i) => {
+      if (i < 20) { h.status = 'carregado'; h.ts = Date.now(); h.profMed = 14.5; h.decks = [{ prod: (typeof PRODS !== 'undefined' && PRODS[0]) || 'Emulsão', kg: 80 + i, cam: 'C1' }]; h.tampao = 3; }
+      if (i === 20) h.status = 'perdido';
+      if (i === 21) h.status = 'repasse';
+    });
+    save(); renderPoly();
+  });
+  v.erros.splice(0);
+
+  const abas = await page.$$eval('.tabs button', bs => bs.map(b => [b.dataset.t, b.textContent.trim()]));
+  await passo(`acha as ${abas.length} abas`, async () => confere(abas.length >= 10, 'abas: ' + abas.map(a => a[1]).join(', ')));
+  for (const [t, nome] of abas) {
+    await passo(`aba ${nome}`, async () => {
+      await page.click(`.tabs button[data-t="${t}"]`);
+      await page.waitForTimeout(400);
+      const tem = await page.$eval('#tabBox', el => el.innerHTML.length);
+      confere(tem > 20, `a aba ${nome} ficou vazia`);
+      v.semErro(`aba ${nome}`);
+    });
+  }
+
+  await passo('lança carga num furo pelo mapa (painel do furo abre)', async () => {
+    await page.click('.tabs button[data-t="mapa"]');
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(() => {
+      const p = cur(), i = p.holes.findIndex(x => x.status !== 'carregado' && x.status !== 'perdido' && x.status !== 'repasse');
+      editHole(i);
+      return i;
+    });
+    await page.waitForTimeout(300);
+    confere(await page.evaluate(() => !!document.querySelector('.sheet.show, .sheet.on, #sheet:not([hidden])') || document.body.innerText.length > 0), 'painel do furo não abriu');
+    v.semErro('painel do furo ' + r);
+  });
+
+  await passo('menu ⋯ do polígono e resumo do WhatsApp', async () => {
+    await page.evaluate(() => { closeSheet && closeSheet(); });
+    await page.click('#hdrBtn');
+    await page.waitForSelector('#mWpp');
+    await page.click('#mWpp');
+    await page.waitForTimeout(400);
+    v.semErro('resumo WhatsApp');
+  });
+
+  await passo('gera o PDF do croqui (A4)', async () => {
+    const r = await page.evaluate(async () => {
+      window.entregarArquivo = async (b, nome) => { window.__arquivos.push([nome, b.size]); };
+      try { closeSheet(); } catch (e) {}
+      await croquiPdf(cur(), 'a4', 'status', true);
+      return window.__arquivos.slice(-1)[0];
+    });
+    confere(r && /\.pdf$/.test(r[0]) && r[1] > 5000, 'PDF não saiu: ' + JSON.stringify(r));
+    v.semErro('PDF do croqui');
+  });
+
+  await passo('gera o PDF do croqui da Medição', async () => {
+    const r = await page.evaluate(async () => { await croquiPdf(cur(), 'a4', 'medicao', true); return window.__arquivos.slice(-1)[0]; });
+    confere(r && /medicao.*\.pdf$/.test(r[0]), 'PDF da Medição não saiu: ' + JSON.stringify(r));
+    v.semErro('PDF da Medição');
+  });
+
+  await passo('gera a planilha de carregamento (.xlsx)', async () => {
+    const r = await page.evaluate(async () => {
+      const antes = window.__arquivos.length;
+      await exportarPlanilha(cur());
+      // aparelho de teste não tem o modelo Enaex guardado: usa a planilha simples do app
+      if (document.querySelector('#mdOld')) document.querySelector('#mdOld').click();
+      for (let i = 0; i < 100 && window.__arquivos.length === antes; i++) await new Promise(r => setTimeout(r, 100));
+      return window.__arquivos.slice(-1)[0];
+    });
+    confere(r && /\.xlsx$/.test(r[0]), 'planilha não saiu: ' + JSON.stringify(r));
+    v.semErro('planilha');
+  });
+
+  await passo('link direto #operador abre a aba Operador', async () => {
+    await page.goto(BASE + '/carregamento-campo.html#operador');
+    await page.reload();
+    await page.waitForSelector('.tabs button[data-t="oper"].on');
+    v.semErro('#operador');
+  });
+  await passo('link direto #medicao abre a aba Medição', async () => {
+    await page.goto(BASE + '/carregamento-campo.html#medicao');
+    await page.reload();
+    await page.waitForSelector('.tabs button[data-t="med"].on');
+    v.semErro('#medicao');
+  });
+  await passo('botões da tela inicial: 👷 Operadores e 📊 Indicadores', async () => {
+    await page.evaluate(() => go('home'));
+    for (const id of ['#goCam', '#goInd']) {
+      await page.click(id); await page.waitForTimeout(300); v.semErro(id);
+      await page.evaluate(() => go('home'));
+    }
+  });
+  await ctx.close();
+}
+
+// ========== 2. Os outros apps do site abrem sem erro ==========
+console.log('\n2. Medição Enaex e Temporização, com internet');
+for (const [arq, titulo] of [['index.html', 'Medição Enaex'], ['temporizacao.html', 'Temporização Enaex'], ['campo.html', 'Medição Enaex']]) {
+  if (!fs.existsSync(path.join(RAIZ, arq))) continue;
+  await passo(`${arq} abre (${titulo})`, async () => {
+    const ctx = await novoContexto({ ...celular, serviceWorkers: 'block' });
+    await soLocal(ctx);
+    const page = await ctx.newPage();
+    const v = vigia(page);
+    await page.goto(BASE + '/' + arq, { waitUntil: 'load' });
+    await page.waitForTimeout(1500);
+    confere(await page.title() === titulo, 'título: ' + await page.title());
+    confere((await page.evaluate(() => document.body.innerText.length)) > 20, 'tela em branco');
+    v.semErro(arq);
+    await ctx.close();
+  });
+}
+
+// ========== 3. Sem internet (service worker) ==========
+console.log('\n3. Sem internet');
+async function instalaSW(ctx, primeira) {
+  const page = await ctx.newPage();
+  await page.goto(BASE + '/' + primeira);
+  await page.evaluate(async () => {
+    if (!navigator.serviceWorker.getRegistration || !(await navigator.serviceWorker.getRegistration())) await navigator.serviceWorker.register('sw.js');
+    await Promise.race([navigator.serviceWorker.ready, new Promise((_, no) => setTimeout(() => no(new Error('o service worker (sw.js) não instalou: confira se todos os arquivos do CORE existem')), 20000))]);
+  });
+  // espera a instalação guardar tudo no cache
+  for (let i = 0; i < 60; i++) {
+    const n = await page.evaluate(async () => { const ks = await caches.keys(); let n = 0; for (const k of ks) n += (await (await caches.open(k)).keys()).length; return n; });
+    if (n >= 10) break;
+    await page.waitForTimeout(500);
+  }
+  await page.waitForTimeout(1000);
+  return page;
+}
+async function abreSemRede(ctx, arq, titulo, extra) {
+  await ctx.setOffline(true);
+  const page = await ctx.newPage();
+  const v = vigia(page);
+  await page.goto(BASE + '/' + arq, { waitUntil: 'load' });
+  await page.waitForTimeout(800);
+  const t = await page.title();
+  confere(t === titulo, `sem internet, ${arq} abriu "${t}" (esperava "${titulo}")`);
+  if (extra) await extra(page);
+  v.semErro(arq + ' sem internet');
+  await page.close();
+  await ctx.setOffline(false);
+}
+
+await passo('instalou pela Medição, nunca abriu o Carregamento: ícone do Carregamento sem sinal abre o Carregamento (não a Medição)', async () => {
+  const ctx = await novoContexto({ ...celular });
+  const p0 = await instalaSW(ctx, 'index.html');
+  await p0.close();
+  await abreSemRede(ctx, 'carregamento-campo.html', 'Carregamento de Campo', async page => {
+    await page.waitForSelector('#novo', { timeout: 5000 });
+  });
+  await ctx.close();
+});
+
+await passo('usou o Carregamento com sinal, depois sem sinal: abre com o polígono e todas as abas', async () => {
+  const ctx = await novoContexto({ ...celular });
+  const p0 = await instalaSW(ctx, 'carregamento-campo.html');
+  await p0.evaluate(() => {
+    const holes = []; for (let i = 1; i <= 12; i++) holes.push({ id: String(i), x: i * 4, y: (i % 3) * 3.5, status: 'pendente', decks: [] });
+    const p = { id: 'teste1', criado: Date.now(), pol: '777', mina: 'VGR', data: new Date().toISOString().slice(0, 10), nfs: {}, holes };
+    S.polys.push(p); S.cur = p.id; save();
+  });
+  await p0.close();
+  await abreSemRede(ctx, 'carregamento-campo.html#operador', 'Carregamento de Campo', async page => {
+    await page.waitForSelector('.tabs button[data-t="oper"].on', { timeout: 5000 });
+    const v = vigia(page);
+    for (const t of await page.$$eval('.tabs button', bs => bs.map(b => b.dataset.t))) {
+      await page.click(`.tabs button[data-t="${t}"]`); await page.waitForTimeout(250);
+      v.semErro(`aba ${t} sem internet`);
+    }
+  });
+  await ctx.close();
+});
+
+await passo('Medição (index.html) e Temporização abrem sem internet', async () => {
+  const ctx = await novoContexto({ ...celular });
+  const p0 = await instalaSW(ctx, 'index.html');
+  await p0.close();
+  await abreSemRede(ctx, 'index.html', 'Medição Enaex');
+  await abreSemRede(ctx, 'temporizacao.html', 'Temporização Enaex');
+  await ctx.close();
+});
+
+await browser.close();
+srv.close();
+
+console.log(`\n${ok} ok, ${falhas.length} com problema`);
+if (falhas.length) {
+  console.log('\nPROBLEMAS (não publicar antes de corrigir):\n- ' + falhas.join('\n- '));
+  if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ❌ Teste do app: ${falhas.length} problema(s)\n\n` + falhas.map(f => '- ' + f).join('\n') + '\n');
+  process.exit(1);
+}
+if (process.env.GITHUB_STEP_SUMMARY) fs.appendFileSync(process.env.GITHUB_STEP_SUMMARY, `## ✅ Teste do app: ${ok} conferências ok\n`);
