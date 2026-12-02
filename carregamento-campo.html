@@ -288,10 +288,18 @@ header h1 .logo svg{width:24px;height:24px}
 .avg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.avp{border:1px solid var(--line);border-radius:12px;padding:8px;cursor:pointer;background:var(--card,#fff)}.avt{display:flex;justify-content:space-between;align-items:baseline}.avt span{font-weight:800;color:#ff6a13}.avm{background:#1d2530;border-radius:8px;margin:6px 0;aspect-ratio:4/3;display:flex}.avm svg{width:100%;height:100%}.avc{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:12px;margin:4px 0}.avc i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;vertical-align:-1px}
 .dsft{grid-column:1/-1;display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin:-2px 0 6px}.dsth{display:flex;gap:6px;flex-wrap:wrap}.dsth img{width:54px;height:54px;object-fit:cover;border-radius:8px;border:1px solid rgba(255,255,255,.25);cursor:pointer}
 .opnms{display:grid;grid-template-columns:1fr 1fr;gap:8px;max-height:46vh;overflow:auto}.opnms .btn{min-height:56px;font-size:17px;font-weight:800}
+/* ainda não enviados: pílula no topo + faixa no Operador/Medição */
+#envPill{background:#1f9d55;font-size:13px;font-weight:700;padding:6px 10px;border-radius:999px;white-space:nowrap;flex:0 0 auto}
+#envPill.pend{background:#e67700}#envPill.off{background:#c92a2a}#envPill.sem{background:#5c6b7a}
+@media (max-width:430px){#envPill .pw{display:none}}
+.envbar{display:flex;align-items:center;gap:8px;background:rgba(255,140,30,.14);border:2px solid #f08c00;color:#ffe3b8;border-radius:12px;padding:8px 10px;margin:0 0 10px;font-size:14px;line-height:1.3}
+.envbar.off{background:rgba(224,49,49,.16);border-color:#e03131;color:#ffd6d6}.envbar.sem{background:rgba(255,255,255,.05);border-color:#5c6b7a;color:var(--ink)}
+.envbar b.n{font-size:20px;color:#ffa94d}.envbar.off b.n{color:#ff8787}.envbar .btn{margin-left:auto;flex:0 0 auto}
+.envbox{background:rgba(255,140,30,.12);border:2px solid #f08c00;color:#ffe3b8;border-radius:12px;padding:10px 12px;margin:8px 0}.envbox.off{background:rgba(224,49,49,.14);border-color:#e03131;color:#ffd6d6}.envbox.ok{background:rgba(31,157,85,.14);border-color:#1f9d55;color:#c3fae8}
 </style>
 </head>
 <body>
-<header><button id="back" style="display:none">‹ Voltar</button><h1 id="ttl">Carregamento de Campo</h1><button id="hdrBtn" style="display:none"></button></header>
+<header><button id="back" style="display:none">‹ Voltar</button><h1 id="ttl">Carregamento de Campo</h1><button id="envPill" style="display:none" aria-label="Lançamentos ainda não enviados"></button><button id="hdrBtn" style="display:none"></button></header>
 <main id="app"></main>
 <div id="sheet" class="sheet hidden"></div>
 <div id="toast"></div>
@@ -509,7 +517,7 @@ function juntaFuro(ex,inc,mud,dk){
   const te=+ex.ts||0,ti=+inc.ts||0;d.ts=Math.max(te,ti)||null;d.por=ti>=te?(inc.por??ex.por??null):(ex.por??null);
   return d;}
 let syncT=null,syncing=false,syncMsg='';
-function syncLogo(){clearTimeout(syncT);if(SY().token)syncT=setTimeout(syncNow,2500);}
+function syncLogo(){clearTimeout(syncT);if(SY().token)syncT=setTimeout(syncNow,2500);pendAtualiza();}
 function pendentes(){const y=SY();return Object.keys(y.dp).length+Object.keys(y.df).length;}
 async function api(body){
   const r=await fetch(apiURL(),{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify(body)});
@@ -570,11 +578,11 @@ function aplicarRemoto(d){
   if(mudou&&view==='poly'&&tab==='oper')opStAtualiza();
   if(mudou){if(view==='home')renderHome();else if(view==='cam'&&$('#sheet').classList.contains('hidden'))renderCam();else if(view==='poly'&&$('#sheet').classList.contains('hidden')&&!((tab==='oper'||tab==='med')&&operSujo))refazPoly();}
 }
-function atualizaTelaSync(){const el=$('#syncBox');if(el)el.innerHTML=syncBoxHTML();bindSyncBox();}
+function atualizaTelaSync(){const el=$('#syncBox');if(el)el.innerHTML=syncBoxHTML();bindSyncBox();pendAtualiza();}
 let syncAba='entrar';const syF={nome:'',login:'',senha:'',cod:''};
 function syncBoxHTML(){
   const y=SY();
-  if(y.token){const n=pendentes();return`<h2>Equipe online</h2><p style="margin:0">Conectado como <b>${esc(y.nome||y.login)}</b></p><p class="mut" style="margin:4px 0 0">${y.ultima?'Última sincronização: '+new Date(y.ultima).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Ainda não sincronizou'}${n?` · <b>${n}</b> alteração(ões) aguardando envio`:' · tudo enviado'}</p>${syncMsg?`<div class="hint">${esc(syncMsg)}</div>`:''}<div class="btns"><button class="btn" id="syGo">${syncing?'Sincronizando…':'Sincronizar agora'}</button><button class="btn" id="syAv">${S.ui&&S.ui.avisos?'🔔 Avisos ligados':'🔕 Ligar avisos da equipe'}</button><button class="btn" id="syOut">Sair</button></div>${y.fq&&Object.keys(y.fq).length?`<p class="mut" style="margin:6px 0 0">${Object.keys(y.fq).length} foto(s) aguardando envio</p>`:''}`;}
+  if(y.token){const n=pendentes();return`<h2>Equipe online</h2><p style="margin:0">Conectado como <b>${esc(y.nome||y.login)}</b></p><p class="mut" style="margin:4px 0 0">${y.ultima?'Última sincronização: '+new Date(y.ultima).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Ainda não sincronizou'}${n?` · <b style="color:#c92a2a">${esc(pendTxt())}</b>`:' · tudo enviado'}</p>${syncMsg?`<div class="hint">${esc(syncMsg)}</div>`:''}<div class="btns"><button class="btn" id="syGo">${syncing?'Sincronizando…':'Sincronizar agora'}</button><button class="btn" id="syAv">${S.ui&&S.ui.avisos?'🔔 Avisos ligados':'🔕 Ligar avisos da equipe'}</button><button class="btn" id="syOut">Sair</button></div>${y.fq&&Object.keys(y.fq).length?`<p class="mut" style="margin:6px 0 0">${Object.keys(y.fq).length} foto(s) aguardando envio</p>`:''}`;}
   return`<h2>Equipe online</h2><p class="mut" style="margin:0 0 8px">Entre para lançar no mesmo polígono que o resto da equipe. Sem entrar, os dados ficam só neste celular.</p>
   <div class="seg" id="syTab"><button data-a="entrar" class="${syncAba==='entrar'?'on':''}">Entrar</button><button data-a="cadastrar" class="${syncAba==='cadastrar'?'on':''}">Criar conta</button></div>
   ${syncAba==='cadastrar'?`<label>Seu nome</label><input id="syNome" value="${esc(syF.nome)}" placeholder="como aparece no relatório">`:''}
@@ -587,7 +595,7 @@ function bindSyncBox(){
   const y=SY();
   if($('#syGo'))$('#syGo').onclick=()=>syncNow();
   if($('#syAv'))$('#syAv').onclick=async()=>{const on=!(S.ui&&S.ui.avisos);if(on&&'Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission();}catch(e){}}S.ui=Object.assign(S.ui||{},{avisos:on});save();atualizaTelaSync();toast(on?'Você vai ser avisado quando um furo da equipe sair do projeto':'Avisos desligados');};
-  if($('#syOut'))$('#syOut').onclick=()=>confirmBox(pendentes()?'Ainda há alterações não enviadas. Sair mesmo assim? Elas continuam no celular e sobem quando você entrar de novo.':'Sair da conta da equipe?',()=>{y.token=null;y.nome='';y.login='';save();atualizaTelaSync();},'Sair');
+  if($('#syOut'))$('#syOut').onclick=()=>confirmBox(pendentes()?`Ainda há ${pendTxt()} para a base. Sair mesmo assim? Eles continuam neste celular e sobem quando alguém entrar de novo NESTE aparelho. Não apague o app nem troque de tablet antes disso.`:'Sair da conta da equipe?',()=>{y.token=null;y.nome='';y.login='';save();atualizaTelaSync();},'Sair');
   [['syNome','nome'],['syLogin','login'],['sySenha','senha'],['syCod','cod']].forEach(([id,k])=>{const e=$('#'+id);if(e)e.oninput=()=>syF[k]=e.value;});
   document.querySelectorAll('#syTab button').forEach(b=>b.onclick=()=>{syncAba=b.dataset.a;syncMsg='';atualizaTelaSync();});
   if($('#syEnt'))$('#syEnt').onclick=async()=>{
@@ -602,7 +610,62 @@ function bindSyncBox(){
   };
 }
 setInterval(()=>{if(SY().token&&navigator.onLine!==false)syncNow();},20000);
-window.addEventListener('online',()=>syncNow());
+window.addEventListener('online',()=>{pendAtualiza();syncNow();});
+window.addEventListener('offline',()=>pendAtualiza());
+setInterval(()=>pendAtualiza(),10000);
+/* ===== Ainda não enviados: sempre à vista (pílula no topo; faixa no Operador e na Medição) ===== */
+// furos = lançamentos/medições de furo esperando subir (df); pol = outras mudanças do polígono (dp); fotos = fila de fotos
+function pendInfo(){const y=SY();const fur={};let velho=Infinity;
+  Object.keys(y.df).forEach(k=>{const i=k.indexOf('\u0001');const pid=k.slice(0,i);(fur[pid]=fur[pid]||[]).push(k.slice(i+1));velho=Math.min(velho,y.df[k]);});
+  Object.keys(y.dp).forEach(k=>velho=Math.min(velho,y.dp[k]));
+  const fotos=y.fq&&!y.fotoOff?Object.keys(y.fq).length:0;const nf=Object.keys(y.df).length,np=Object.keys(y.dp).length;
+  return{fur,nf,np,fotos,tot:nf+np+fotos,velho:velho===Infinity?null:velho,token:!!y.token,net:navigator.onLine!==false};}
+const plural=(n,a,b)=>n+' '+(n===1?a:b);
+function pendTxt(i){i=i||pendInfo();const t=[];if(i.nf)t.push(plural(i.nf,'furo não enviado','furos não enviados'));
+  if(i.np&&!i.nf)t.push(plural(i.np,'alteração não enviada','alterações não enviadas'));if(i.fotos)t.push(plural(i.fotos,'foto','fotos'));return t.join(' + ')||'tudo enviado';}
+function pendDoPoly(pid){const y=SY();return Object.keys(y.df).filter(k=>k.startsWith(pid+'\u0001')).length;}
+let _pendT=0;
+function pendAtualiza(){if(_pendT)return;_pendT=setTimeout(()=>{_pendT=0;try{pendPinta();}catch(e){}},0);}
+function pendPinta(){
+  const i=pendInfo(),b=$('#envPill');
+  if(b){const nada=!i.token&&!S.polys.length;b.style.display=nada?'none':'';
+    b.className=!i.token?'sem':!i.tot?'':!i.net?'off':'pend';
+    b.innerHTML=!i.token?'📴<span class="pw"> Só no celular</span>':!i.tot?'✓<span class="pw"> Enviado</span>':(syncing&&i.net?'⟳ ':!i.net?'📵 ':'⬆ ')+(i.nf||i.tot)+'<span class="pw"> não enviado'+((i.nf||i.tot)>1?'s':'')+'</span>';
+    b.onclick=envSheet;}
+  // faixa grande no Operador e na Medição: só quando está parado há mais de 30 s, sem sinal ou com erro (não pisca a cada lançamento)
+  const bar=$('#envBar');
+  if(bar){const p=cur();let h='';
+    if(view==='poly'&&(tab==='oper'||tab==='med')){
+      if(!i.token){if(tab==='med'&&S.polys.length)h=`<div class="envbar sem">📴 <span>Fora da equipe online: as medições ficam <b>só neste celular</b>.</span><button class="btn sm" data-env>Ver</button></div>`;}
+      else if(i.tot&&(!i.net||syncMsg||(i.velho&&Date.now()-i.velho>30000))){
+        const aqui=p?pendDoPoly(p.id):0;
+        h=`<div class="envbar ${i.net?'':'off'}">${i.net?'⬆':'📵'} <span><b class="n">${i.nf||i.tot}</b> ${(i.nf||i.tot)===1?(i.nf?'furo ainda não enviado':'alteração ainda não enviada'):(i.nf?'furos ainda não enviados':'alterações ainda não enviadas')}${aqui&&aqui!==i.nf?` (${aqui} deste POL)`:''}${i.net?'':' · <b>sem sinal</b>'}<br><small>Não apague o app nem troque de tablet antes de enviar.</small></span><button class="btn sm" data-env>Ver</button></div>`;}}
+    if(bar.innerHTML!==h){const a=bar.offsetHeight,acima=bar.getBoundingClientRect().top<0;bar.innerHTML=h;const d=bar.offsetHeight-a;if(d&&acima)scrollBy(0,d); /* a tela não pula quando a faixa aparece/some */
+      const v=bar.querySelector('[data-env]');if(v)v.onclick=envSheet;}}
+  if($('#envSh'))envSheetPinta();
+}
+function envSheet(){openSheet('<div id="envSh"></div>');envSheetPinta();}
+function envSheetPinta(){
+  const el=$('#envSh');if(!el)return;const i=pendInfo(),y=SY();
+  const ult=y.ultima?new Date(y.ultima).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):null;
+  let h=`<h3>Envio para a base<button class="btn sm" id="envX">Fechar</button></h3>`;
+  if(!i.token)h+=`<div class="envbox off"><b>📴 Você não entrou na equipe online.</b><br>Tudo o que foi lançado está <b>só neste celular</b>. Se o app for apagado ou o celular trocado, perde. Entre na equipe (tela inicial) ou gere um backup.</div>`;
+  else h+=`<p class="mut" style="margin:0">Conectado como <b>${esc(y.nome||y.login||'')}</b> · ${i.net?'com sinal':'<b style="color:#c92a2a">sem sinal</b>'} · ${ult?'última sincronização '+ult:'ainda não sincronizou'}</p>`;
+  if(i.token&&!i.tot)h+=`<div class="envbox ok">✅ <b>Tudo enviado.</b> Pode trocar de aparelho com segurança.</div>`;
+  if(i.tot){h+=`<div class="envbox ${i.net?'':'off'}"><b style="font-size:18px">${esc(pendTxt(i))}</b><br>${i.token?'Está guardado neste aparelho e sobe sozinho quando tiver sinal.':''} <b>Não apague o app, não limpe os dados do navegador e não troque de tablet antes de enviar.</b></div>`;
+    const ids=[...new Set([...Object.keys(i.fur),...Object.keys(y.dp)])];
+    h+=ids.map(pid=>{const p=S.polys.find(x=>x.id===pid);const fs=i.fur[pid]||[];const nome=p?'POL '+esc(p.pol):(y.del&&y.del[pid]?'POL '+esc(y.del[pid].pol||'')+' (excluído)':'Polígono');
+      const nomes=fs.map(fid=>{const hh=p&&p.holes.find(q=>q.id===fid);return hh?hh.id:fid;});
+      return `<div class="card" style="margin:6px 0;padding:8px 10px"><b>${nome}</b>${fs.length?` · ${plural(fs.length,'furo','furos')}<div class="mut" style="margin-top:2px">${nomes.slice(0,40).map(esc).join(', ')}${nomes.length>40?' …':''}</div>`:''}${y.dp[pid]?`<div class="mut">${fs.length?'+ ':''}dados do polígono (caminhões, checklist, projeto…)</div>`:''}</div>`;}).join('');
+    if(i.fotos)h+=`<p class="mut">📷 ${plural(i.fotos,'foto aguardando envio','fotos aguardando envio')}</p>`;}
+  if(syncMsg)h+=`<div class="hint">${esc(syncMsg)}</div>`;
+  h+=`<div class="btns">${i.token&&i.tot?`<button class="btn pri" id="envGo">${syncing?'Enviando…':'⬆ Enviar agora'}</button>`:''}${!i.token?'<button class="btn pri" id="envEnt">Entrar na equipe</button>':''}<button class="btn" id="envBk">💾 Gerar backup</button></div>`;
+  el.innerHTML=h;
+  $('#envX').onclick=closeSheet;
+  if($('#envGo'))$('#envGo').onclick=()=>{if(!navigator.onLine){toast('Sem sinal agora. Sobe sozinho quando o sinal voltar.',3500);return;}syncNow();setTimeout(envSheetPinta,50);};
+  if($('#envEnt'))$('#envEnt').onclick=()=>{closeSheet();go('home');setTimeout(()=>{const b=$('#syncBox');if(b)b.scrollIntoView({block:'center'});},50);};
+  $('#envBk').onclick=()=>exportBox('Backup','backup-carregamento-'+today()+'.json',JSON.stringify(S),'application/json');
+}
 document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow();});
 
 /* ===== Navegação ===== */
@@ -617,6 +680,7 @@ function render(){
   else if(view==='poly')renderPoly();
   else if(view==='cam')renderCam();
   else if(view==='indic')renderIndic();
+  pendAtualiza();
 }
 
 /* ===== Tela inicial ===== */
@@ -714,7 +778,9 @@ function restoreBox(){
   openSheet(`<h3>Restaurar backup<button class="btn sm" id="rClose">Fechar</button></h3><p class="mut">Escolha o arquivo .json ou cole o texto do backup. Polígonos com o mesmo código serão substituídos; os outros continuam.</p><button class="btn" id="rFile" style="width:100%">Escolher arquivo</button><label>Ou cole aqui</label><textarea id="rTxt"></textarea><div class="btns"><button class="btn pri" id="rGo">Restaurar</button></div>`);
   $('#rClose').onclick=closeSheet;
   $('#rFile').onclick=()=>{const f=$('#fileIn');f.accept='.json,application/json';f.value='';f.onchange=()=>{const r=new FileReader();r.onload=()=>{$('#rTxt').value=r.result;};r.readAsText(f.files[0]);};f.click();};
-  $('#rGo').onclick=()=>{try{const d=JSON.parse($('#rTxt').value);if(!d||!Array.isArray(d.polys))throw 0;let n=0;d.polys.forEach(p=>{const i=S.polys.findIndex(x=>x.id===p.id);if(i>=0)S.polys[i]=p;else S.polys.push(p);n++;markAll(p);});save();closeSheet();toast(n+' polígono(s) restaurado(s)');render();}catch(e){toast('Backup inválido');}};
+  $('#rGo').onclick=()=>{let d;try{d=JSON.parse($('#rTxt').value);if(!d||!Array.isArray(d.polys))throw 0;}catch(e){toast('Backup inválido');return;}
+    const pe=d.polys.reduce((s,p)=>s+(p&&p.id?pendDoPoly(p.id):0),0);const vai=()=>{try{let n=0;d.polys.forEach(p=>{const i=S.polys.findIndex(x=>x.id===p.id);if(i>=0)S.polys[i]=p;else S.polys.push(p);n++;markAll(p);});save();closeSheet();toast(n+' polígono(s) restaurado(s)');render();}catch(e){toast('Backup inválido');}};
+    if(pe)confirmBox(`⚠ Este celular tem ${plural(pe,'furo ainda não enviado','furos ainda não enviados')} nos polígonos do backup. Restaurar troca esses lançamentos pelos do backup. Restaurar mesmo assim?`,vai,'Restaurar');else vai();};
 }
 
 /* ===== Novo / editar polígono ===== */
@@ -779,7 +845,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-01.1';
+const APP_VER='2026-12-02.1';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -1201,11 +1267,12 @@ function renderPoly(){setTimeout(()=>{try{raioChecar(cur());}catch(e){}},0);
   $('#ttl').textContent=`POL ${p.pol} · ${p.mina}`;if(tab!=='mapa'&&gpsOn)gpsStop();
   const h=$('#hdrBtn');h.style.display='';h.textContent='⋯';h.onclick=polyMenu;
   const tabs=[['mapa','Mapa'],['oper','👷 Operador'],['med','📏 Medição'],['lista','Lista'],['conf','Projeto x Exec.'],['tempo','Temporização'],['resumo','Caminhões e consumo'],['liber','Liberação'],['pos','Pós-fogo'],['relatorio','Relatório']];
-  let html=`${tab==='oper'||tab==='med'?'':artBancada(p)}<div class="tabs">${tabs.map(t=>`<button data-t="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><div id="planWBox"></div><div id="tabBox"></div>`;
+  let html=`${tab==='oper'||tab==='med'?'':artBancada(p)}<div class="tabs">${tabs.map(t=>`<button data-t="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><div id="planWBox"></div><div id="envBar"></div><div id="tabBox"></div>`;
   $('#app').innerHTML=html;planWBarra();
   document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderPoly();});
   ({mapa:tabMapa,oper:tabOper,med:tabMed,lista:tabLista,conf:tabConf,tempo:tabTempo,resumo:tabResumo,liber:tabLiber,pos:tabPos,relatorio:tabRelatorio})[tab](p);
   if(rpY!=null){$('#app').style.minHeight='';if(Math.abs(scrollY-rpY)>1)scrollTo(0,rpY);}
+  pendAtualiza();
 }
 // dados novos (equipe/planilha): na Medição só repinta os furos, sem mexer no croqui; nas outras abas redesenha
 function refazPoly(){const p=cur();if(p&&tab==='med'&&$('#mdMap')&&!medListaOn&&medRepinta(p))return;renderPoly();}
@@ -1228,7 +1295,7 @@ function polyMenu(){
   if($('#mBgDel'))$('#mBgDel').onclick=()=>confirmBox('Remover o croqui de fundo deste polígono?',()=>{delete p.bg;bgDel(p.id);const y=SY();if(y.bq)delete y.bq[p.id];markP(p.id);save();renderPoly();},'Remover');
   $('#mRaio').onclick=()=>{S.raioOff=!S.raioOff;save();closeSheet();toast(S.raioOff?'Alerta de raio desligado':'Alerta de raio ligado');if(!S.raioOff)raioChecar(p,true);else raioPinta();};
   $('#mCsv').onclick=()=>exportBox('Furos (CSV)',`POL${p.pol}-${p.data}.csv`,csv(p),'text/csv');
-  $('#mDel').onclick=()=>confirmBox(`Excluir POL ${p.pol} e todos os lançamentos? Isso não pode ser desfeito.`,()=>{markDel(p);S.polys=S.polys.filter(x=>x.id!==p.id);S.cur=null;save();go('home');},'Excluir');
+  $('#mDel').onclick=()=>confirmBox((pendDoPoly(p.id)?`⚠ ${plural(pendDoPoly(p.id),'furo deste polígono ainda não foi enviado','furos deste polígono ainda não foram enviados')} para a base. Se excluir agora, esses lançamentos se perdem. `:'')+`Excluir POL ${p.pol} e todos os lançamentos? Isso não pode ser desfeito.`,()=>{markDel(p);S.polys=S.polys.filter(x=>x.id!==p.id);S.cur=null;save();go('home');},'Excluir');
 }
 const ehExtra=h=>/^(EX\d+|XO-\d+)$/i.test(String(h.id));
 const ehExtraOp=h=>/^XO-\d+$/i.test(String(h.id));
