@@ -703,13 +703,12 @@ function renderHome(){
   if(S.polys.length)h+=`<div class="card" id="painel">${painelHTML()}</div>`;
   h+=`<div class="card" id="syncBox">${syncBoxHTML()}</div>`;
   h+=`<div class="card" id="vozCard">${vozCardHTML()}</div>`;
-  h+=`<div class="card"><h2>Backup</h2><p class="mut" style="margin:0">Os dados ficam só neste aparelho. Faça backup no fim do turno e restaure em outro celular se precisar.</p><div class="btns"><button class="btn" id="bkp">Gerar backup</button><button class="btn" id="rst">Restaurar backup</button></div></div>`;
+  h+=`<div class="card" id="bkpCard">${bkpCardHTML()}</div>`;
   h+=`<p class="mut" style="text-align:center;margin:4px 0 12px">Versão ${APP_VER}</p>`;
   $('#app').innerHTML=h;
   $('#novo').onclick=()=>go('novo');$('#goCam').onclick=abrirOperador;$('#goInd').onclick=()=>go('indic');
   document.querySelectorAll('.poly').forEach(el=>el.onclick=()=>{mapScroll.x=mapScroll.y=0;pincel=null;selMode=false;selSet.clear();gpsStop();S.cur=el.dataset.id;save();tab='mapa';go('poly');});
-  $('#bkp').onclick=()=>exportBox('Backup','backup-carregamento-'+today()+'.json',JSON.stringify(S),'application/json');
-  $('#rst').onclick=restoreBox;bindSyncBox();bindVozCard();
+  bindBkpCard();bindSyncBox();bindVozCard();
   if($('#painel'))bindPainel();
   bindAgora();
   document.querySelectorAll('.avp').forEach(el=>el.onclick=()=>{mapScroll.x=mapScroll.y=0;pincel=null;selMode=false;selSet.clear();gpsStop();S.cur=el.dataset.id;save();tab='mapa';corPor='caminhao';go('poly');});
@@ -774,14 +773,92 @@ function aoVivoHTML(){
       <div class="avc">${cams.map(o=>`<span><i style="background:${camCor(o.cm)}"></i>${esc(camCurto(o.cm))} ${o.n}${((p.cams||{})[o.cm]||{}).oper?' · '+esc(String(p.cams[o.cm].oper).split(' ')[0]):''}</span>`).join('')||'<span class="mut">sem caminhão ainda</span>'}</div>
       <div class="mut" style="font-size:11px">${u?'último lançamento '+new Date(u).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'nada lançado ainda'}${nw?` · 📗 ${nw} planilha${nw>1?'s':''}`:''}</div></div>`;}).join('')}</div></div>`;}
 const ultMov=p=>p.holes.reduce((m,h)=>h.status!=='pendente'&&h.ts>m?h.ts:m,0);
+/* ===== Backup completo: polígonos, furos, medições, croquis e fotos deste aparelho num arquivo .json ===== */
+// o arquivo serve para guardar fora do celular (Drive, WhatsApp, PC) e para passar tudo para outro aparelho.
+// não leva login/senha da equipe (S.sync), o vínculo da planilha acompanhada (planw|) nem o cache do OCR (ocr|).
+const BKP_TIPO='carregamento-backup',BKP_DIAS=7;
+const bkpSkip=k=>/^(planw|ocr)\|/.test(String(k));
+function ab2b64(buf){const u=new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s);}
+function b642ab(b){const s=atob(b),u=new Uint8Array(s.length);for(let i=0;i<s.length;i++)u[i]=s.charCodeAt(i);return u.buffer;}
+// valor do IndexedDB → JSON (ArrayBuffer/Blob viram base64; o que não dá para guardar, como atalho de arquivo, fica de fora)
+async function bkpEnc(v){if(v==null||typeof v!=='object')return v;
+  if(v instanceof ArrayBuffer)return{$ab:ab2b64(v)};if(ArrayBuffer.isView(v))return{$ab:ab2b64(v.buffer.slice(v.byteOffset,v.byteOffset+v.byteLength))};
+  if(typeof Blob!=='undefined'&&v instanceof Blob)return{$blob:ab2b64(await v.arrayBuffer()),type:v.type||''};
+  if(Array.isArray(v)){const o=[];for(const x of v){const e=await bkpEnc(x);if(e===undefined)return undefined;o.push(e);}return o;}
+  const pr=Object.getPrototypeOf(v);if(pr!==Object.prototype&&pr!==null)return undefined;
+  const o={};for(const k of Object.keys(v)){const e=await bkpEnc(v[k]);if(e===undefined)return undefined;o[k]=e;}return o;}
+function bkpDec(v){if(v==null||typeof v!=='object')return v;if(Array.isArray(v))return v.map(bkpDec);
+  if(typeof v.$ab==='string'&&Object.keys(v).length===1)return b642ab(v.$ab);if(typeof v.$blob==='string')return new Blob([b642ab(v.$blob)],{type:v.type||''});
+  const o={};Object.keys(v).forEach(k=>o[k]=bkpDec(v[k]));return o;}
+async function idbTudo(st){const d=await db();if(!d)return[];return new Promise(res=>{const out=[];try{const q=d.transaction(st).objectStore(st).openCursor();q.onsuccess=()=>{const c=q.result;if(!c)return res(out);out.push([c.key,c.value]);c.continue();};q.onerror=()=>res(out);}catch(e){res(out);}});}
+const bkpTam=n=>n>=1048576?fmt(n/1048576,1)+' MB':fmt(Math.max(1,n/1024))+' KB';
+const bkpQuando=ts=>new Date(ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',year:'numeric',hour:'2-digit',minute:'2-digit'});
+function bkpCardHTML(){const em=S.ui&&S.ui.bkpEm,dias=em?Math.floor((Date.now()-em)/864e5):null,velho=S.polys.length&&(dias==null||dias>=BKP_DIAS);
+  return `<h2>💾 Backup</h2><p class="mut" style="margin:0">Guarda num arquivo tudo o que está neste aparelho: polígonos, furos, medições, croquis e fotos. Salve no Drive, no PC ou no WhatsApp; para voltar, use Restaurar (em qualquer celular).</p>
+  <p style="margin:8px 0 0;${velho?'color:#ff6b6b;font-weight:600':''}">${em?`Último backup: ${bkpQuando(em)}${dias>0?` (há ${dias} dia${dias>1?'s':''})`:' (hoje)'}`:'Nenhum backup feito neste aparelho ainda.'}${velho?' · faça um agora':''}</p>
+  <label style="display:flex;gap:8px;align-items:center;margin-top:8px"><input type="checkbox" id="bkpFt" ${S.ui&&S.ui.bkpSemFoto?'':'checked'} style="width:auto"> Incluir fotos dos furos (arquivo fica maior)</label>
+  <div class="btns"><button class="btn pri" id="bkp">⬇️ Baixar backup</button><button class="btn" id="rst">📂 Restaurar backup</button></div>`;}
+function bindBkpCard(){const c=$('#bkpCard');if(!c)return;
+  $('#bkpFt').onchange=e=>{S.ui=S.ui||{};S.ui.bkpSemFoto=!e.target.checked;save();};
+  $('#bkp').onclick=()=>gerarBackup($('#bkpFt').checked);$('#rst').onclick=restoreBox;}
+async function gerarBackup(comFotos){busy('Montando o backup…');
+  try{const {sync,...resto}=S;const est=JSON.parse(JSON.stringify(resto));
+    const bg={};for(const [k,v] of await idbTudo('bg')){if(bkpSkip(k)||v==null)continue;const e=await bkpEnc(v);if(e!==undefined)bg[k]=e;}
+    const foto={};let nF=0;if(comFotos)for(const [k,v] of await idbTudo('foto')){if(!Array.isArray(v)||!v.length)continue;foto[k]=v;nF+=v.length;}
+    const nH=est.polys.reduce((s,p)=>s+(p.holes||[]).length,0);
+    const txt=JSON.stringify({tipo:BKP_TIPO,v:2,app:APP_VER,em:Date.now(),por:meuNome(),polys:est.polys.length,furos:nH,fotos:nF,S:est,bg,foto});
+    const blob=new Blob([txt],{type:'application/json'});const d=new Date();
+    const nome=`backup-carregamento-${today()}-${String(d.getHours()).padStart(2,'0')}${String(d.getMinutes()).padStart(2,'0')}.json`;
+    S.ui=S.ui||{};S.ui.bkpEm=Date.now();save();busy();
+    entregarBackup(blob,nome,`${est.polys.length} polígono${est.polys.length===1?'':'s'} · ${fmt(nH)} furos${comFotos?` · ${nF} foto${nF===1?'':'s'}`:' · sem fotos'}`);
+    if(view==='home'&&$('#bkpCard')){$('#bkpCard').innerHTML=bkpCardHTML();bindBkpCard();}
+  }catch(e){busy();toast('Não deu para gerar o backup: '+(e&&e.message||e),5000);}}
+function entregarBackup(blob,nome,resumo){const url=URL.createObjectURL(blob);const file=new File([blob],nome,{type:'application/json'});
+  const podeComp=navigator.canShare&&(()=>{try{return navigator.canShare({files:[file]});}catch(e){return false;}})();
+  openSheet(`<h3>✅ Backup pronto<button class="btn sm" id="ebX">Fechar</button></h3><p><b>${esc(nome)}</b><br>${esc(resumo)} · ${bkpTam(blob.size)}</p>
+    <div class="btns" style="flex-direction:column"><a class="btn pri" id="ebDl" href="${url}" download="${esc(nome)}" style="text-align:center;text-decoration:none">⬇️ Salvar no aparelho</a>${podeComp?'<button class="btn" id="ebSh">Enviar (Drive, WhatsApp, e-mail…)</button>':''}</div>
+    <p class="mut">Guarde o arquivo fora do celular (Drive, PC ou WhatsApp). Se o aparelho quebrar ou for trocado, abra o app no novo e toque em <b>Restaurar backup</b>.</p>`);
+  $('#ebX').onclick=closeSheet;$('#ebDl').onclick=()=>setTimeout(()=>toast('Backup salvo: '+nome,3000),300);
+  if(podeComp)$('#ebSh').onclick=async()=>{try{await navigator.share({files:[file],title:nome});}catch(e){}};}
 function restoreBox(){
-  openSheet(`<h3>Restaurar backup<button class="btn sm" id="rClose">Fechar</button></h3><p class="mut">Escolha o arquivo .json ou cole o texto do backup. Polígonos com o mesmo código serão substituídos; os outros continuam.</p><button class="btn" id="rFile" style="width:100%">Escolher arquivo</button><label>Ou cole aqui</label><textarea id="rTxt"></textarea><div class="btns"><button class="btn pri" id="rGo">Restaurar</button></div>`);
+  openSheet(`<h3>Restaurar backup<button class="btn sm" id="rClose">Fechar</button></h3><p class="mut">Escolha o arquivo de backup (.json). Antes de mudar qualquer coisa o app mostra o que tem nele.</p><button class="btn pri" id="rFile" style="width:100%">📂 Escolher arquivo</button>
+    <details style="margin-top:10px"><summary class="mut">Backup antigo em texto? Cole aqui</summary><textarea id="rTxt"></textarea><div class="btns"><button class="btn" id="rGo">Ler o texto</button></div></details>`);
   $('#rClose').onclick=closeSheet;
-  $('#rFile').onclick=()=>{const f=$('#fileIn');f.accept='.json,application/json';f.value='';f.onchange=()=>{const r=new FileReader();r.onload=()=>{$('#rTxt').value=r.result;};r.readAsText(f.files[0]);};f.click();};
-  $('#rGo').onclick=()=>{let d;try{d=JSON.parse($('#rTxt').value);if(!d||!Array.isArray(d.polys))throw 0;}catch(e){toast('Backup inválido');return;}
-    const pe=d.polys.reduce((s,p)=>s+(p&&p.id?pendDoPoly(p.id):0),0);const vai=()=>{try{let n=0;d.polys.forEach(p=>{const i=S.polys.findIndex(x=>x.id===p.id);if(i>=0)S.polys[i]=p;else S.polys.push(p);n++;markAll(p);});save();closeSheet();toast(n+' polígono(s) restaurado(s)');render();}catch(e){toast('Backup inválido');}};
-    if(pe)confirmBox(`⚠ Este celular tem ${plural(pe,'furo ainda não enviado','furos ainda não enviados')} nos polígonos do backup. Restaurar troca esses lançamentos pelos do backup. Restaurar mesmo assim?`,vai,'Restaurar');else vai();};
+  $('#rFile').onclick=async()=>{const f=await pickFile('.json,application/json');if(!f)return;busy('Lendo o backup…');try{const t=await readTxt(f);busy();bkpLer(t);}catch(e){busy();toast('Não deu para ler o arquivo');}};
+  $('#rGo').onclick=()=>bkpLer($('#rTxt').value);
 }
+// lê o arquivo (backup novo ou o antigo, que era só o texto dos polígonos) e pergunta como restaurar
+function bkpLer(txt){let d;try{d=JSON.parse(String(txt||'').replace(/^﻿/,''));}catch(e){toast('Arquivo inválido');return;}
+  let st,bg={},foto={},em=null;
+  if(d&&d.tipo===BKP_TIPO&&d.S&&Array.isArray(d.S.polys)){st=d.S;bg=d.bg||{};foto=d.foto||{};em=d.em||null;}
+  else if(d&&Array.isArray(d.polys))st=d;
+  else{toast('Este arquivo não é um backup do Carregamento',4000);return;}
+  const polys=st.polys.filter(p=>p&&p.id&&Array.isArray(p.holes));if(!polys.length){toast('O backup não tem polígonos');return;}
+  const ja=polys.filter(p=>S.polys.some(x=>x.id===p.id)),nov=polys.filter(p=>!S.polys.some(x=>x.id===p.id));
+  const nH=polys.reduce((s,p)=>s+p.holes.length,0),nF=Object.values(foto).reduce((s,a)=>s+(Array.isArray(a)?a.length:0),0);
+  const lst=a=>a.slice(0,12).map(p=>'POL '+esc(p.pol)).join(', ')+(a.length>12?` e mais ${a.length-12}`:'');
+  openSheet(`<h3>Restaurar backup<button class="btn sm" id="rbX">Fechar</button></h3>
+    <p>Arquivo ${em?`de <b>${bkpQuando(em)}</b>`:'antigo'}${d.por?` (${esc(d.por)})`:''}: <b>${polys.length}</b> polígono${polys.length>1?'s':''}, ${fmt(nH)} furos${nF?`, ${nF} foto${nF>1?'s':''}`:''}.</p>
+    ${nov.length?`<p>🆕 <b>${nov.length}</b> não existe${nov.length>1?'m':''} neste aparelho: ${lst(nov)}</p>`:''}
+    ${ja.length?`<p>📱 <b>${ja.length}</b> já existe${ja.length>1?'m':''} aqui: ${lst(ja)}</p>`:''}
+    <div class="btns" style="flex-direction:column">${nov.length?`<button class="btn pri" id="rbNov">Restaurar só os que faltam (${nov.length})</button>`:''}${ja.length?`<button class="btn ${nov.length?'':'pri'}" id="rbTudo">Restaurar tudo e substituir os ${ja.length} que já existem</button>`:''}</div>
+    ${ja.length?'<p class="mut">⚠️ Substituir troca o que está neste aparelho pelo que está no arquivo e, com a equipe online, manda essa versão para os colegas na próxima sincronização. Use só se os dados daqui estiverem errados ou perdidos.</p>':''}`);
+  $('#rbX').onclick=closeSheet;
+  if($('#rbNov'))$('#rbNov').onclick=()=>bkpAplica(polys,bg,foto,false);
+  const pe=ja.reduce((t,p)=>t+pendDoPoly(p.id),0);
+  if($('#rbTudo'))$('#rbTudo').onclick=()=>confirmBox(`${pe?`⚠ Este celular tem ${plural(pe,'furo ainda não enviado','furos ainda não enviados')} nos polígonos que serão substituídos. Restaurar troca esses lançamentos pelos do backup. `:''}Substituir ${ja.length} polígono${ja.length>1?'s':''} deste aparelho pela versão do backup?`,()=>bkpAplica(polys,bg,foto,true),'Substituir');
+}
+async function bkpAplica(polys,bg,foto,subst){busy('Restaurando…');
+  try{const ids=new Set();
+    polys.forEach(p=>{const i=S.polys.findIndex(x=>x.id===p.id);if(i>=0&&!subst)return;p.holes.forEach(migraCond);if(i>=0)S.polys[i]=p;else S.polys.push(p);ids.add(p.id);markAll(p);});
+    save();
+    for(const [k,v] of Object.entries(bg)){if(bkpSkip(k))continue;
+      if(ids.has(k)){bgCache[k]=undefined;delete bgCache[k];await bgPut(k,bkpDec(v));}           // croqui do polígono restaurado (sobe para a equipe)
+      else if(!S.polys.some(p=>p.id===k)&&await bgGet(k)==null)await bgPut(k,bkpDec(v),true);}  // modelo da planilha etc.: só se faltar aqui
+    let nF=0;for(const [k,a] of Object.entries(foto)){const pid=String(k).split('|')[0];if(!ids.has(pid)||!Array.isArray(a))continue;
+      const loc=await fotoGet(k);const m=[...loc];a.forEach(f=>{if(f&&f.url&&!m.some(x=>x.ts===f.ts)){m.push(f);nF++;}});m.sort((x,y)=>(x.ts||0)-(y.ts||0));if(m.length!==loc.length)await fotoPut(k,m);}
+    busy();closeSheet();toast(ids.size?`${ids.size} polígono${ids.size>1?'s':''} restaurado${ids.size>1?'s':''}${nF?` · ${nF} foto${nF>1?'s':''}`:''}`:'Nada novo para restaurar',4000);render();
+  }catch(e){busy();toast('Erro ao restaurar: '+(e&&e.message||e),5000);}}
 
 /* ===== Novo / editar polígono ===== */
 let novoModo='malha';
@@ -845,7 +922,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-02.1';
+const APP_VER='2026-12-02.2';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
