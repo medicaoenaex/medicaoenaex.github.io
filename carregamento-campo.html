@@ -259,7 +259,7 @@ header h1 .logo svg{width:24px;height:24px}
 .opl input:focus{border-color:#ff8a1f;box-shadow:0 0 0 3px rgba(255,138,31,.35)}
 .oplid b{font-size:22px;display:block;line-height:1.1}.oplid span{font-size:13px;color:var(--mut)}.oplid i{font-style:normal;font-size:11px}
 .opl.carregado{background:rgba(31,157,85,.14)}.opl.carregado .oplid span{color:#4ade80;font-weight:800}
-.opl.repasse{background:rgba(240,140,0,.14)}.opl.nao{opacity:.55}.opl.perdido{background:rgba(201,42,42,.28);opacity:.8}
+.opibg{display:inline-block;white-space:nowrap;background:#e64980;color:#fff;font-style:normal;font-weight:800;font-size:10px;border-radius:6px;padding:1px 4px;margin-left:2px}.opl.repasse{background:rgba(240,140,0,.14)}.opl.nao{opacity:.55}.opl.perdido{background:rgba(201,42,42,.28);opacity:.8}
 .oplm{min-height:54px;padding:0;font-size:22px}
 .opmapw{background:#0b1320;border:1px solid var(--line);border-radius:10px;overflow:hidden}
 #opMap{display:block;width:100%;height:auto;max-height:42vh}
@@ -314,8 +314,8 @@ const DETS=['DT5 15m','DT STD 15m','DT STD 10m'];
 const CAMS=['UMT 1038','UMT 1039','UMT 1044','UMT 1045','UMB 1148','UMB 1113'];
 const ST={pendente:{n:'Pendente',c:'#9aa3ad'},carregado:{n:'Carregado',c:'#1f9d55'},repasse:{n:'Repasse',c:'#f6d80b'},perdido:{n:'Perdido',c:'#e3322b'},nao:{n:'Não carregado',c:'#f28a1d'}};
 /* Condição do furo = legenda da Medição Enaex (mesmas cores). Repasse/Perdido/Não carregado/Não furado são o status do furo
-   (Não furado = status 'nao' + marca 'nao_furado'); Adicional e Fora da malha são marcas em h.cond; decks: carga lançada ou h.dk (marcado na medição) */
-const LEG=[{k:'adicional',l:'Adicional',c:'#18a33a',ring:1},{k:'nao_furado',l:'Não furado',c:'#d63ddb'},{k:'repasse',l:'Repasse',c:'#f6d80b'},{k:'fora_malha',l:'Fora da malha',c:'#23c8ea'},
+   (Não furado = status 'nao' + marca 'nao_furado'); Adicional, Fora da malha e Ibegel (furo carregado com Ibegel encartuchado; cartuchos opcionais em h.ibg) são marcas em h.cond; decks: carga lançada ou h.dk (marcado na medição) */
+const LEG=[{k:'adicional',l:'Adicional',c:'#18a33a',ring:1},{k:'nao_furado',l:'Não furado',c:'#d63ddb'},{k:'repasse',l:'Repasse',c:'#f6d80b'},{k:'fora_malha',l:'Fora da malha',c:'#23c8ea'},{k:'ibegel',l:'Ibegel',c:'#e64980',ring:1},
   {k:'perdido',l:'Perdido',c:'#e3322b'},{k:'nao_carregado',l:'Não carregado',c:'#f28a1d'},{k:'deck1',l:'Furos de 1 deck',cu:'1 deck',c:'#8a6542',dk:1},{k:'deck2',l:'Furos de 2 decks',cu:'2 decks',c:'#57391f',dk:2},{k:'deck3',l:'Furos de 3 decks',cu:'3 decks',c:'#2b1a0c',dk:3}];
 const LGK=Object.fromEntries(LEG.map(s=>[s.k,s]));
 const CONDS_OLD_OBS=c=>!LGK[c]; // condições antigas (obstruído, desmoronado…) vão para a observação do furo
@@ -470,7 +470,7 @@ function markF(pid,fid){SY().df[FK(pid,fid)]=Date.now();syncLogo();}
 function markAll(p){markP(p.id);p.holes.forEach(h=>markF(p.id,h.id));}
 function markDel(p){const y=SY();y.del=y.del||{};y.del[p.id]=polyDoc(p);y.dp[p.id]=Date.now();Object.keys(y.df).forEach(k=>{if(k.startsWith(p.id+'\u0001'))delete y.df[k];});if(y.fb)Object.keys(y.fb).forEach(k=>{if(k.startsWith(p.id+'\u0001'))delete y.fb[k];});syncLogo();}
 const GEO=['id','x','y','line','n','profProj','obsCroqui','cargaProj','area','tempo','tempos'];
-const DYN=['status','profMed','agua','aguaM','decks','booster','brinel','detTipo','detQtd','tampao','caminhao','obs','cond','lotes','hist','ts','por','dens','oper','med','dk'];
+const DYN=['status','profMed','agua','aguaM','decks','booster','brinel','detTipo','detQtd','tampao','caminhao','obs','cond','lotes','hist','ts','por','dens','oper','med','dk','ibg'];
 const PK=['lotes','cams','acess','check','situ','geo','pos','detAt','bg','wpp','dsam','areas'];
 function polyDoc(p){const ex={};PK.forEach(k=>{if(p[k]!=null)ex[k]=p[k];});if(ex.bg){ex.bg={...ex.bg};delete ex.bg.on;} /* mostrar/ocultar croqui é de cada celular */return{...ex,dvtProg:p.dvtProg??null,proj:p.proj||null,mina:p.mina,cava:p.cava,pol:p.pol,banco:p.banco,data:p.data,resp:p.resp,nfs:p.nfs||{},esp:p.esp||null,criado:p.criado||null,holes:p.holes.map(h=>{const o={};GEO.forEach(k=>{if(h[k]!=null)o[k]=h[k];});return o;})};}
 function furoDoc(h){const o={};DYN.forEach(k=>o[k]=h[k]??null);return o;}
@@ -952,7 +952,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-02.4';
+const APP_VER='2026-12-02.5';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -1408,21 +1408,25 @@ const ehExtra=h=>/^(EX\d+|XO-\d+)$/i.test(String(h.id));
 const ehExtraOp=h=>/^XO-\d+$/i.test(String(h.id));
 // ===== legenda da condição do furo (ver LEG) =====
 const nDk=h=>(h.decks||[]).filter(deckTemCarga).length||h.dk||0; // decks: o lançado vale; sem carga, o marcado na medição
-function temLeg(h,k){const c=h.cond||[];switch(k){case'adicional':return ehExtra(h)||c.includes(k);case'fora_malha':return c.includes(k);
+function temLeg(h,k){const c=h.cond||[];switch(k){case'adicional':return ehExtra(h)||c.includes(k);case'fora_malha':case'ibegel':return c.includes(k);
   case'nao_furado':return h.status==='nao'&&c.includes(k);case'nao_carregado':return h.status==='nao'&&!c.includes('nao_furado');case'repasse':case'perdido':return h.status===k;
   default:return !!LGK[k]&&nDk(h)===LGK[k].dk;}}
 function setLeg(h,k){const on=temLeg(h,k),s=LGK[k];let c=(h.cond||[]).filter(x=>x!==k);
   if(s.dk){h.dk=on?null:s.dk;return;}
-  if(k==='adicional'||k==='fora_malha'){if(!on)c.push(k);h.cond=c;return;}
+  if(k==='adicional'||k==='fora_malha'||k==='ibegel'){if(!on)c.push(k);h.cond=c;return;}
   c=c.filter(x=>x!=='nao_furado'); // Repasse, Perdido, Não carregado e Não furado: um só de cada vez (é o status do furo)
   if(on)h.status=holeKg(h)>0?'carregado':'pendente';else{h.status=k==='nao_carregado'||k==='nao_furado'?'nao':k;if(k==='nao_furado')c.push(k);}
   h.cond=c;}
 const legDe=h=>LEG.filter(s=>temLeg(h,s.k)); // condições ligadas
-const lgChip=(s,on,cnt,attr,curto)=>`<button type="button" class="lgc${on?' on':''}" ${attr||''} aria-pressed="${!!on}"><i class="${s.ring?'rg':''}" style="background:${s.c}">${s.dk>1?s.dk:''}</i>${esc(curto&&s.cu||s.l)}${cnt!=null?`<em>${cnt}</em>`:''}</button>`;
+// furo carregado com Ibegel: anel rosa grosso em volta (aparece em todos os croquis)
+function ibgRing(h,cx,cy,r){const R=ibgR(h,r);return R?`<circle cx="${cx}" cy="${cy}" r="${R}" fill="none" stroke="${LGK.ibegel.c}" stroke-width="${r*0.24}" pointer-events="none"/>`:'';}
+const ibgR=(h,r)=>!temLeg(h,'ibegel')?0:r*(temLeg(h,'adicional')?1.62:1.36); // por fora do anel verde quando também é adicional
+const ibgTxt=h=>temLeg(h,'ibegel')?'Ibegel'+(h.ibg?' '+fmt(h.ibg)+' cart.':''):'';
+const lgChip=(s,on,cnt,attr,curto)=>`<button type="button" class="lgc${on?' on':''}" ${attr||''} aria-pressed="${!!on}"><i class="${s.ring?'rg':''}" style="${s.ring?'border-color':'background'}:${s.c}">${s.dk>1?s.dk:''}</i>${esc(curto&&s.cu||s.l)}${cnt!=null?`<em>${cnt}</em>`:''}</button>`;
 const legTxt=h=>legDe(h).filter(s=>!s.dk).map(s=>s.l).join(', ');
 const condTxt=h=>(h.cond||[]).map(k=>LGK[k]?LGK[k].l:k).join(', '); // planilha: só as marcas (status e decks têm colunas próprias)
 function condDeTxt(t){const nb=v=>String(v).toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9]/g,'');
-  return String(t||'').split(/[,;\/+]/).map(v=>v.trim()).filter(Boolean).map(v=>{const s=LEG.find(x=>!x.dk&&nb(x.l)===nb(v));return s?s.k:v;}).filter(k=>!LGK[k]||['adicional','fora_malha','nao_furado'].includes(k));}
+  return String(t||'').split(/[,;\/+]/).map(v=>v.trim()).filter(Boolean).map(v=>{const s=LEG.find(x=>!x.dk&&nb(x.l)===nb(v));return s?s.k:v;}).filter(k=>!LGK[k]||['adicional','fora_malha','nao_furado','ibegel'].includes(k));}
 // cores de preenchimento das condições (Perdido é tratado à parte, com X); decks só quando marcados na medição
 function legFills(h){const f=LEG.filter(s=>!s.ring&&!s.dk&&s.k!=='perdido'&&temLeg(h,s.k)).map(s=>s.c);if(h.dk&&!(h.decks||[]).some(deckTemCarga)&&LGK['deck'+h.dk])f.push(LGK['deck'+h.dk].c);return f;}
 // condições antigas (obstruído, desmoronado…) viram texto na observação, sem perder nada
@@ -1888,6 +1892,7 @@ function geom(p,crop,robusto){
   if(!isFinite(dmin))dmin=4;if(robusto)dmin=Math.max(dmin,espacoFuros(p)*0.8);const r=dmin*(useBg?0.3:0.36),pad=r*(crop?4:2.2),off=r*1.8;
   return{bgOn,bgUrl,useBg,minX,minY,r,pad,off,W:maxX-minX+pad*2+off,H:maxY-minY+pad*2,X:x=>x-minX+pad+off,Y:y=>y-minY+pad};
 }
+function ibgLegHTML(p){const n=p.holes.filter(h=>temLeg(h,'ibegel')).length;return n?`<span><i class="dot" style="background:transparent;border:3px solid ${LGK.ibegel.c}"></i>Ibegel ${n}</span>`:'';}
 // furo perdido: círculo vermelho cheio com X branco (diferente do anel ⛔ dos avisos)
 function perdX(h,cx,cy,r){if(h.status!=='perdido')return'';const q=r*0.62;return`<path d="M${cx-q} ${cy-q}L${cx+q} ${cy+q}M${cx+q} ${cy-q}L${cx-q} ${cy+q}" stroke="#5c0a0a" stroke-width="${r*0.16}" stroke-linecap="round" opacity="0.75" pointer-events="none"/>`;}
 function corFuro(h){
@@ -1907,9 +1912,9 @@ function legendaHTML(p){
   if(corPor==='desvio'){const r=conferencia(p);return Object.entries(DV).map(([k,v])=>`<span><i class="dot" style="background:${v.c}"></i>${v.n} ${r.n[k]}</span>`).join('')+(r.lim.length?`<span style="color:#c92a2a;font-weight:800"><i class="dot" style="background:#fff;border:3px solid #e03131"></i>⛔ Passou do limite ${r.lim.length}</span>`:'');}
   if(corPor==='area'){const L=areasLista(p);const sem=p.holes.filter(h=>!areaDe(p,h)).length;return L.map(a=>`<span><i class="dot" style="background:${areaCor(p,a.id)}"></i>${esc(a.nome||a.id)} ${p.holes.filter(h=>h.area===a.id).length} · ${esc(planoTxt(p,a.id))}</span>`).join('')+`<span><i class="dot" style="background:#b8c0c8"></i>Plano do polígono ${sem}</span>`;}
   if(corPor==='caminhao'){const cnt={};p.holes.forEach(h=>{const cs=camsDoFuro(h);(cs.length?cs:['']).forEach(k=>{cnt[k]=(cnt[k]||0)+1;});});
-    return Object.keys(cnt).sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b)).map(k=>`<span><i class="dot" style="background:${camCor(k)}"></i>${k?esc(k):'Sem caminhão'} ${cnt[k]}</span>`).join('')+`<span><i class="dot" style="background:${ST.perdido.c}"></i>✖ Perdido ${p.holes.filter(h=>h.status==='perdido').length}</span><span><i class="dot" style="background:${ST.nao.c}"></i>Não carregado</span>`;}
+    return Object.keys(cnt).sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b)).map(k=>`<span><i class="dot" style="background:${camCor(k)}"></i>${k?esc(k):'Sem caminhão'} ${cnt[k]}</span>`).join('')+`<span><i class="dot" style="background:${ST.perdido.c}"></i>✖ Perdido ${p.holes.filter(h=>h.status==='perdido').length}</span><span><i class="dot" style="background:${ST.nao.c}"></i>Não carregado</span>`+ibgLegHTML(p);}
   const cnt={};Object.keys(ST).forEach(k=>cnt[k]=0);p.holes.forEach(h=>cnt[h.status]++);
-  return Object.entries(ST).map(([k,v])=>`<span><i class="dot" style="background:${v.c}"></i>${v.n} ${cnt[k]}</span>`).join('')+`<span><i class="dot" style="background:#fff;border:3px solid #1971c2"></i>Com água</span>`;
+  return Object.entries(ST).map(([k,v])=>`<span><i class="dot" style="background:${v.c}"></i>${v.n} ${cnt[k]}</span>`).join('')+`<span><i class="dot" style="background:#fff;border:3px solid #1971c2"></i>Com água</span>`+ibgLegHTML(p);
 }
 function tabMapa(p){
   if(p.bg&&!(p.id in bgCache)){bgGet(p.id).then(()=>{if(view==='poly'&&tab==='mapa'&&S.cur===p.id)tabMapa(p);});}
@@ -1920,7 +1925,7 @@ function tabMapa(p){
   p.holes.forEach((h,i)=>{const cx=g.X(h.x),cy=g.Y(h.y),c=corFuro(h);
     const lbl=nomeCurto(h);const agua=h.agua!=='seca';const sl=selMode&&selSet.has(i);
     const fl=planFlash&&Date.now()<planFlash.ate&&planFlash.ids.has(String(h.id));
-    s+=`<g data-i="${i}">${ehExtra(h)?`<circle cx="${cx}" cy="${cy}" r="${r*1.4}" fill="none" stroke="#ffd43b" stroke-width="${r*0.12}" stroke-dasharray="${r*0.35} ${r*0.25}" pointer-events="none"/>`:''}${fl?`<circle class="pfl" cx="${cx}" cy="${cy}" r="${r*1.6}" fill="none" stroke="${camCor(camsDoFuro(h)[0]||'')}" stroke-width="${r*0.3}" pointer-events="none"/>`:''}${semFoto&&semFoto.has(h.id)?`<circle cx="${cx}" cy="${cy}" r="${r*1.7}" fill="none" stroke="#f76707" stroke-width="${r*0.22}" stroke-dasharray="${r*0.5} ${r*0.3}" pointer-events="none"/>`:''}${sl?`<circle cx="${cx}" cy="${cy}" r="${r*1.45}" fill="none" stroke="#fab005" stroke-width="${r*0.35}" pointer-events="none"/>`:''}${(h.status!=='pendente'&&passouLimite(p,h))||profBaixa(p,h)?`<circle class="plim" cx="${cx}" cy="${cy}" r="${r*1.55}" fill="none" stroke="#e03131" stroke-width="${r*0.34}" pointer-events="none"/><text x="${cx+r*1.15}" y="${cy-r*0.95}" font-size="${r*0.95}" text-anchor="middle" pointer-events="none">⛔</text>`:''}${(h.cond||[]).length?`<circle cx="${cx+r*0.8}" cy="${cy-r*0.8}" r="${r*0.32}" fill="#7a4b00" stroke="#fff" stroke-width="${r*0.08}" pointer-events="none"/>`:''}<circle data-i="${i}" cx="${cx}" cy="${cy}" r="${r}" fill="${c}" fill-opacity="${g.useBg?0.85:1}" stroke="${agua?'#1971c2':'#fff'}" stroke-width="${agua?r*0.32:r*0.12}"/>${meiaLua(h,cx,cy,r)}${perdX(h,cx,cy,r)}`+
+    s+=`<g data-i="${i}">${ibgRing(h,cx,cy,r)}${ehExtra(h)?`<circle cx="${cx}" cy="${cy}" r="${r*1.4}" fill="none" stroke="#ffd43b" stroke-width="${r*0.12}" stroke-dasharray="${r*0.35} ${r*0.25}" pointer-events="none"/>`:''}${fl?`<circle class="pfl" cx="${cx}" cy="${cy}" r="${r*1.6}" fill="none" stroke="${camCor(camsDoFuro(h)[0]||'')}" stroke-width="${r*0.3}" pointer-events="none"/>`:''}${semFoto&&semFoto.has(h.id)?`<circle cx="${cx}" cy="${cy}" r="${r*1.7}" fill="none" stroke="#f76707" stroke-width="${r*0.22}" stroke-dasharray="${r*0.5} ${r*0.3}" pointer-events="none"/>`:''}${sl?`<circle cx="${cx}" cy="${cy}" r="${r*1.45}" fill="none" stroke="#fab005" stroke-width="${r*0.35}" pointer-events="none"/>`:''}${(h.status!=='pendente'&&passouLimite(p,h))||profBaixa(p,h)?`<circle class="plim" cx="${cx}" cy="${cy}" r="${r*1.55}" fill="none" stroke="#e03131" stroke-width="${r*0.34}" pointer-events="none"/><text x="${cx+r*1.15}" y="${cy-r*0.95}" font-size="${r*0.95}" text-anchor="middle" pointer-events="none">⛔</text>`:''}${(h.cond||[]).length?`<circle cx="${cx+r*0.8}" cy="${cy-r*0.8}" r="${r*0.32}" fill="#7a4b00" stroke="#fff" stroke-width="${r*0.08}" pointer-events="none"/>`:''}<circle data-i="${i}" cx="${cx}" cy="${cy}" r="${r}" fill="${c}" fill-opacity="${g.useBg?0.85:1}" stroke="${agua?'#1971c2':'#fff'}" stroke-width="${agua?r*0.32:r*0.12}"/>${meiaLua(h,cx,cy,r)}${perdX(h,cx,cy,r)}`+
     `<text data-i="${i}" x="${cx}" y="${cy+r*0.3}" text-anchor="middle" font-size="${r*(String(numFuro(h)).length>4?0.5:0.8)}" fill="${txC(c)}" font-weight="700" pointer-events="none">${esc(numFuro(h))}</text>`+
     (rotulos?(corPor==='tempo'?(temTempo(h)?[(h.tempos&&h.tempos.length>1?h.tempos.map(v=>fmt(v)).join('/'):fmt(h.tempo))+' ms']:[]):rotuloFuro(h)).map((t,k)=>`<text x="${cx}" y="${cy+r*(1.5+k*0.56)}" text-anchor="middle" font-size="${r*0.5}" fill="${corPor!=='tempo'&&k===0&&h.caminhao?camCor(h.caminhao):'#14202b'}" font-weight="700" stroke="#fff" stroke-width="${r*0.15}" paint-order="stroke" pointer-events="none">${esc(t)}</text>`).join(''):'')+`</g>`;});
   const lines={};p.holes.forEach(h=>{if(h.line&&lines[h.line]==null)lines[h.line]=h.y;});
@@ -2043,7 +2048,7 @@ async function fundoImg(g){return g.useBg?await new Promise((ok,no)=>{const i=ne
 function desenhaFuros(x,p,g,im,vetor){ // mapa em unidades do polígono (o chamador já fez scale/translate/clip)
     const r=g.r;
     if(im){x.save();x.translate(g.pad+g.off-g.minX,g.pad-g.minY);const m=p.bg.m;x.transform(m[0],m[1],m[2],m[3],m[4],m[5]);x.globalAlpha=.95;x.drawImage(im,0,0,p.bg.w,p.bg.h);x.restore();}
-    p.holes.forEach(h=>{const cx=g.X(h.x),cy=g.Y(h.y);x.beginPath();x.arc(cx,cy,r,0,7);x.fillStyle=corFuro(h);x.globalAlpha=im?.88:1;x.fill();
+    p.holes.forEach(h=>{const cx=g.X(h.x),cy=g.Y(h.y);if(temLeg(h,'ibegel')){x.beginPath();x.arc(cx,cy,ibgR(h,r),0,7);x.lineWidth=r*.24;x.strokeStyle=LGK.ibegel.c;x.stroke();}x.beginPath();x.arc(cx,cy,r,0,7);x.fillStyle=corFuro(h);x.globalAlpha=im?.88:1;x.fill();
       {const cs=camsDoFuro(h);if(corPor==='caminhao'&&cs.length>1&&h.status!=='perdido'&&h.status!=='nao'){x.beginPath();x.moveTo(cx,cy-r);x.arc(cx,cy,r*.92,-Math.PI/2,Math.PI/2);x.closePath();x.fillStyle=camCor(cs[1]);x.fill();}}
       if(corPor==='medicao'&&h.status!=='perdido'){const fs=legFills(h);if(fs.length>1)fs.forEach((c,k)=>{const a0=-Math.PI/2+k*2*Math.PI/fs.length;x.beginPath();x.moveTo(cx,cy);x.arc(cx,cy,r*.95,a0,a0+2*Math.PI/fs.length);x.closePath();x.fillStyle=c;x.fill();});}
       x.globalAlpha=1;if(corPor==='medicao'&&temLeg(h,'adicional')){x.beginPath();x.arc(cx,cy,r*1.32,0,7);x.lineWidth=r*.24;x.strokeStyle=LGK.adicional.c;x.stroke();}if(corPor==='medicao'){x.beginPath();x.arc(cx,cy,r,0,7);}
@@ -2084,7 +2089,7 @@ async function croquiCanvas(p,vetor){
       if(!cams.length)item(camCor(''),'Nenhum caminhão marcado');
       cams.forEach(cm=>{const n=p.holes.filter(h=>camsDoFuro(h).includes(cm)).length;const kg=Object.entries(res.cam[cm]||{}).filter(([pr])=>pr!=='Sem produto').map(([pr,k])=>`${pr} ${fmt(k)} kg`).join(' / ');item(camCor(cm),`${cm} – ${nf(n)}${kg?' – '+kg:''}${(p.nfs||{})[cm]?' – NF '+p.nfs[cm]:''}`);});
       const sem=p.holes.filter(h=>!camsDoFuro(h).length&&h.status!=='perdido'&&h.status!=='nao').length;item(camCor(''),`Sem caminhão – ${nf(sem)}`);if(p.holes.some(h=>camsDoFuro(h).length>1))item('#868e96','Furo com 2 cores: cada metade é um caminhão (um por deck)');
-      item(ST.perdido.c,`✖ Perdido – ${nf(res.st.perdido)}`);if(res.st.nao)item(ST.nao.c,`Não carregado – ${nf(res.st.nao)}`);
+      item(ST.perdido.c,`✖ Perdido – ${nf(res.st.perdido)}`);if(res.st.nao)item(ST.nao.c,`Não carregado – ${nf(res.st.nao)}`);{const ib=p.holes.filter(h=>temLeg(h,'ibegel'));if(ib.length)item(LGK.ibegel.c,`Ibegel (anel rosa) – ${nf(ib.length)}`,1);}
       item('#102a43',`Total lançado: ${Object.entries(res.prod).map(([pr,k])=>`${pr} ${fmt(k)} kg`).join(' / ')||'0 kg'} · Booster ${fmt(res.booster)} un`);
     }else if(corPor==='tempo'){const a=analiseTempo(p);
       x.fillStyle='#14202b';x.fillText(`${fmt(a.t0)} ms`,30,y);const gw=360,gx=150;const gr=x.createLinearGradient(gx,0,gx+gw,0);[0,.25,.5,.75,1].forEach(k=>gr.addColorStop(k,corTempo(a.t0+k*(a.t1-a.t0),a.t0,a.t1)));x.fillStyle=gr;x.fillRect(gx,y-20,gw,22);x.fillStyle='#14202b';x.fillText(`${fmt(a.t1)} ms`,gx+gw+16,y);y+=44;
@@ -2436,6 +2441,7 @@ function wppTexto(p,o,D){
   if(D.booster)L.push(`• ${fmt(D.booster)} ${o.boosterNome||'Booster'}`);
   Object.entries(D.det).forEach(([t,q])=>L.push(`• ${fmt(q)} ${(o.detNomes&&o.detNomes[t])||detNome(t)}`));
   const bg=num(o.bags);if(bg)L.push(`• ${fmt(bg)} Blastbags`);
+  {const ib=p.holes.filter(h=>temLeg(h,'ibegel'));if(ib.length){const q=ib.reduce((t,h)=>t+(num(h.ibg)||0),0);L.push(`• ${ib.length} furo${ib.length>1?'s':''} com Ibegel${q?' – '+fmt(q)+' cartuchos':''} (${ib.slice(0,20).map(h=>h.id).join(', ')}${ib.length>20?'…':''})`);}}
   L.push('','*Frota utilizada:*','');
   Object.entries(D.frota).forEach(([c,ps])=>{const op=D.oper[c];Object.entries(ps).forEach(([pr,kg])=>L.push(`• ${c} - ${fmt(kg)}kg ${pr}${op?' - Op. '+op:''}`.trim()));});
   const stc=Object.keys(p.cams||{}).map(c=>[c,camOpDe(c)]).filter(x=>x[1]);
@@ -3091,7 +3097,7 @@ function medCor(p,h){if(h.status==='perdido')return LGK.perdido.c;const f=legFil
 function fatias(cx,cy,r,cs){if(cs.length<2)return'';const n=cs.length;return cs.map((c,k)=>{const a0=-Math.PI/2+k*2*Math.PI/n,a1=a0+2*Math.PI/n;
   return`<path d="M${cx} ${cy}L${cx+r*Math.cos(a0)} ${cy+r*Math.sin(a0)}A${r} ${r} 0 0 1 ${cx+r*Math.cos(a1)} ${cy+r*Math.sin(a1)}Z" fill="${c}" pointer-events="none"/>`;}).join('');}
 function medFuroSVG(p,g,h,i,pre){const r=g.r,cx=g.X(h.x),cy=g.Y(h.y),c=medCor(p,h),fs=h.status==='perdido'?[]:legFills(h),bx=fs.length&&h.status!=='perdido'&&medBaixa(p,h);
-  return`<g class="opd" data-${pre}="${i}"${medLeg&&!temLeg(h,medLeg)?' opacity="0.2"':''}>${temLeg(h,'adicional')?`<circle cx="${cx}" cy="${cy}" r="${r*1.32}" fill="none" stroke="${LGK.adicional.c}" stroke-width="${r*0.24}" pointer-events="none"/>`:''}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" stroke="${bx?MEDC.baixa:'rgba(0,0,0,.55)'}" stroke-width="${r*(bx?0.3:0.1)}"/>${fatias(cx,cy,r*0.95,fs)}${perdX(h,cx,cy,r)}<text x="${cx}" y="${cy+r*0.3}" text-anchor="middle" font-size="${r*0.8}" fill="${fs.length>1?'#fff':txC(c)}" ${fs.length>1?`stroke="rgba(0,0,0,.6)" stroke-width="${r*0.1}" paint-order="stroke" `:''}font-weight="700" pointer-events="none">${esc(numFuro(h))}</text></g>`;}
+  return`<g class="opd" data-${pre}="${i}"${medLeg&&!temLeg(h,medLeg)?' opacity="0.2"':''}>${ibgRing(h,cx,cy,r)}${temLeg(h,'adicional')?`<circle cx="${cx}" cy="${cy}" r="${r*1.32}" fill="none" stroke="${LGK.adicional.c}" stroke-width="${r*0.24}" pointer-events="none"/>`:''}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" stroke="${bx?MEDC.baixa:'rgba(0,0,0,.55)'}" stroke-width="${r*(bx?0.3:0.1)}"/>${fatias(cx,cy,r*0.95,fs)}${perdX(h,cx,cy,r)}<text x="${cx}" y="${cy+r*0.3}" text-anchor="middle" font-size="${r*0.8}" fill="${fs.length>1?'#fff':txC(c)}" ${fs.length>1?`stroke="rgba(0,0,0,.6)" stroke-width="${r*0.1}" paint-order="stroke" `:''}font-weight="700" pointer-events="none">${esc(numFuro(h))}</text></g>`;}
 // furos do croqui (o mesmo desenho serve para o croqui grande e para o recorte em volta do furo no painel)
 function medFurosSVG(p,g,sel,pre){const r=g.r;let s='';
   if(g.useBg){const m=p.bg.m;s+=`<g transform="translate(${g.pad+g.off-g.minX} ${g.pad-g.minY})"><image href="${g.bgUrl}" width="${p.bg.w}" height="${p.bg.h}" transform="matrix(${m.join(' ')})" preserveAspectRatio="none" opacity="0.8"/></g>`;}
@@ -3123,7 +3129,7 @@ function medTabelaPdf(doc,p,fol,ori,W,H,m){ // tabela furo a furo no fim do PDF
   cab();
   L.forEach((h,i)=>{if(y>H-12){if(++blk<nb){bx=m+blk*(bw+6);tit();}else cab();}const b=h.status!=='perdido'&&medBaixa(p,h),ra=medRaso(p,h);
     const st=[h.status==='perdido'?'PERDIDO':h.status==='nao'?(temLeg(h,'nao_furado')?'Não furado':'Não carregado'):b?'METRAGEM BAIXA':ra?'Mais raso':medFeito(h)?((h.aguaM>0||h.agua==='agua')?'Com água':'Medido seco'):'Falta medir',
-      ...legDe(h).filter(x=>['adicional','fora_malha','repasse'].includes(x.k)).map(x=>x.l),h.dk&&!(h.decks||[]).some(deckTemCarga)?h.dk+' deck'+(h.dk>1?'s':''):''].filter(Boolean).join(' · ');
+      ...legDe(h).filter(x=>['adicional','fora_malha','repasse'].includes(x.k)).map(x=>x.l),ibgTxt(h),h.dk&&!(h.decks||[]).some(deckTemCarga)?h.dk+' deck'+(h.dk>1?'s':''):''].filter(Boolean).join(' · ');
     const d=h.profMed!=null&&h.profProj!=null?h.profMed-h.profProj:null;
     if(i%2){doc.setFillColor('#f1f3f5');doc.rect(bx,y-3.7,bw,lh,'F');}
     const v=[String(h.id),fmt(h.profProj,1),fmt(h.profMed,1),d==null?'–':(d>0?'+':'')+fmt(d,1),h.aguaM>0?fmt(h.aguaM,1):h.agua==='agua'?'sim':'–',fmt(h.tampao,1),st];
@@ -3199,6 +3205,7 @@ function medPainel(p,i){const h=p.holes[i];if(!h)return;const pr=projDe(p,h);con
   <label>Tampão (m)<input id="mmT" inputmode="decimal" enterkeyhint="done" value="${v(h.tampao)}" placeholder="${pr.tampao!=null?v(pr.tampao):'m'}"></label></div>
   <div id="mmAv" class="opav"></div>
   <div class="lggrid cur" id="mmLg" style="margin:2px 0 8px">${LEG.map(x=>lgChip(x,temLeg(h,x.k),null,`data-lg="${x.k}"`,1)).join('')}</div>
+  <div class="mdin" id="mmIbW" style="${temLeg(h,'ibegel')?'':'display:none'}"><label style="color:${LGK.ibegel.c}">🧨 Ibegel: cartuchos (opcional)<input id="mmI" inputmode="numeric" enterkeyhint="done" value="${v(h.ibg)}" placeholder="qtd."></label></div>
   <button class="btn ok opgo" id="mmOk">✔ Salvar furo ${esc(h.id)}</button>`);
   const o=Object.assign({},h,{cond:[...(h.cond||[])]}); // condição escolhida no painel (vale ao salvar)
   {const mw=$('#mdW'),y=scrollY,l=mw?mw.scrollLeft:0,t=mw?mw.scrollTop:0;
@@ -3209,26 +3216,26 @@ function medPainel(p,i){const h=p.holes[i];if(!h)return;const pr=projDe(p,h);con
   const av=()=>{const pm=num($('#mmP').value);const b=pm!=null?profBaixa(p,h,pm):null;const e=$('#mmAv');e.style.cssText=b?'background:#c92a2a;color:#fff;border-radius:10px;padding:8px 10px':'';e.textContent=b?'⛔ '+b.t:pm!=null&&h.profProj!=null&&pm<h.profProj-(pr.tolProf??0.5)?'⚠️ '+fmt(h.profProj-pm,1)+' m mais raso que o projeto':'';};
   $('#mmP').oninput=av;av();
   $('#mmX').onclick=closeSheet;
-  document.querySelectorAll('#mmLg .lgc').forEach(b=>b.onclick=()=>{setLeg(o,b.dataset.lg);document.querySelectorAll('#mmLg .lgc').forEach(y=>{const on=temLeg(o,y.dataset.lg);y.classList.toggle('on',on);y.setAttribute('aria-pressed',on);});});
-  const ok=()=>{const k0=legKey(h);medGrava(p,h,num($('#mmP').value),num($('#mmA').value),num($('#mmT').value),o);closeSheet();
+  document.querySelectorAll('#mmLg .lgc').forEach(b=>b.onclick=()=>{setLeg(o,b.dataset.lg);document.querySelectorAll('#mmLg .lgc').forEach(y=>{const on=temLeg(o,y.dataset.lg);y.classList.toggle('on',on);y.setAttribute('aria-pressed',on);});const w=$('#mmIbW');if(w)w.style.display=temLeg(o,'ibegel')?'':'none';});
+  const ok=()=>{const k0=legKey(h);o.ibg=temLeg(o,'ibegel')?num($('#mmI').value):null;medGrava(p,h,num($('#mmP').value),num($('#mmA').value),num($('#mmT').value),o);closeSheet();
     if(legKey(h)!==k0){const mw=$('#mdW'),sl=mw?mw.scrollLeft:0,stp=mw?mw.scrollTop:0;tabMed(p);const m2=$('#mdW');if(m2){m2.scrollLeft=sl;m2.scrollTop=stp;}medMarca(p,i);return;}
     const e=document.querySelector(`#mdMap [data-mi="${i}"]`),sv=$('#mdMap');if(e&&sv&&sv._g)e.outerHTML=medFuroSVG(p,sv._g,h,i,'mi');const e2=document.querySelector(`#mdMap [data-mi="${i}"]`);if(e2)e2.onclick=()=>{medMarca(p,i);medPainel(p,i);};medMarca(p,i);};
-  $('#mmOk').onclick=ok;['#mmP','#mmA','#mmT'].forEach(s=>$(s).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok();}});
+  $('#mmOk').onclick=ok;['#mmP','#mmA','#mmT','#mmI'].forEach(s=>$(s).onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();ok();}});
   setTimeout(()=>{const e=$('#mmP');if(e&&h.profMed==null)e.focus();},80);
 }
-const legKey=h=>[h.status,(h.cond||[]).join('|'),h.dk||''].join('/');
+const legKey=h=>[h.status,(h.cond||[]).join('|'),h.dk||'',h.ibg??''].join('/');
 function medGrava(p,h,pm,ag,tp,o){ // o: furo com a condição escolhida no painel (status, cond, dk)
   o=o||h;const mudaLg=legKey(o)!==legKey(h);
   if(pm===(h.profMed??null)&&ag===(h.aguaM??null)&&tp===(h.tampao??null)&&!mudaLg)return;
   pushUndo(p,[h],'medição '+h.id);
   h.profMed=pm;h.aguaM=ag;if(ag>0)h.agua='agua';else if(h.agua==='agua')h.agua='seca';h.tampao=tp;
-  h.status=o.status;h.cond=[...(o.cond||[])];h.dk=o.dk||null;
+  h.status=o.status;h.cond=[...(o.cond||[])];h.dk=o.dk||null;if(o.ibg!==undefined)h.ibg=temLeg(h,'ibegel')?o.ibg:null;
   h.med=pm==null&&ag==null&&tp==null?null:{ts:Date.now(),por:meuNome()||''};
-  histAdd(h,'Medição: '+[pm!=null?'prof. '+fmt(pm,1)+' m':'',ag>0?'água '+fmt(ag,1)+' m':pm!=null?'seco':'',tp!=null?'tampão '+fmt(tp,1)+' m':'',mudaLg?'condição: '+(legDe(h).map(x=>x.l).join(', ')||'nenhuma'):''].filter(Boolean).join(' · '));
+  histAdd(h,'Medição: '+[pm!=null?'prof. '+fmt(pm,1)+' m':'',ag>0?'água '+fmt(ag,1)+' m':pm!=null?'seco':'',tp!=null?'tampão '+fmt(tp,1)+' m':'',mudaLg?'condição: '+(legDe(h).map(x=>x.l).join(', ')||'nenhuma')+(h.ibg?' ('+fmt(h.ibg)+' cartuchos)':''):''].filter(Boolean).join(' · '));
   h.ts=Date.now();if(meuNome())h.por=meuNome();markF(p.id,h.id);save();
   {const b=pm!=null?profBaixa(p,h,pm):null;if(b)setTimeout(()=>aviso(`<b style="font-size:18px">⛔ Furo ${esc(h.id)}: METRAGEM BAIXA</b><br>${esc(b.t)}`),60);}
   const ra=medRaso(p,h);const at=p.holes.filter(x=>x.status!=='perdido'&&x.status!=='nao');const k=document.querySelector('.mdk b');if(k)k.textContent=at.filter(medFeito).length+'/'+at.length;
-  toast('Furo '+h.id+(h.status==='perdido'?' ✖ PERDIDO':h.status==='nao'?' '+(temLeg(h,'nao_furado')?'não furado':'não carregado'):' medido')+(ra?' · ⚠️ '+fmt(h.profProj-h.profMed,1)+' m mais raso que o projeto':'')+(SY().token?' · enviado':''),ra?3500:2200);
+  toast('Furo '+h.id+(h.status==='perdido'?' ✖ PERDIDO':h.status==='nao'?' '+(temLeg(h,'nao_furado')?'não furado':'não carregado'):' medido')+(temLeg(h,'ibegel')?' · 🧨 '+ibgTxt(h):'')+(ra?' · ⚠️ '+fmt(h.profProj-h.profMed,1)+' m mais raso que o projeto':'')+(SY().token?' · enviado':''),ra?3500:2200);
 }
 /* ===== Aba Operador (dentro do lançamento de carga): lista de furos, cada linha com carga, profundidade e tampão ===== */
 let operSujo=false,operFiltro='todos',operAdd=false,operBusca='';
@@ -3336,11 +3343,11 @@ function operMapaHTML(p,meu){
   if(p.bg&&!(p.id in bgCache))bgGet(p.id).then(()=>{if(view==='poly'&&tab==='oper'&&S.cur===p.id&&!operSujo)tabOper(p);});
   const g=geom(p),r=g.r;let s='';
   if(g.useBg){const m=p.bg.m;s+=`<g transform="translate(${g.pad+g.off-g.minX} ${g.pad-g.minY})"><image href="${g.bgUrl}" width="${p.bg.w}" height="${p.bg.h}" transform="matrix(${m.join(' ')})" preserveAspectRatio="none" opacity="0.8"/></g>`;}
-  p.holes.forEach((h,i)=>{const meuF=camsDoFuro(h).includes(meu);s+=`<g class="opd" data-oi="${i}"><circle cx="${g.X(h.x)}" cy="${g.Y(h.y)}" r="${r}" fill="${operCor(h)}" stroke="${meuF?'#fff':'rgba(0,0,0,.5)'}" stroke-width="${r*(meuF?0.22:0.1)}"/>${perdX(h,g.X(h.x),g.Y(h.y),r)}${ehExtra(h)?`<circle cx="${g.X(h.x)}" cy="${g.Y(h.y)}" r="${r*1.35}" fill="none" stroke="#ffd43b" stroke-width="${r*0.12}" stroke-dasharray="${r*0.35} ${r*0.25}" pointer-events="none"/>`:''}<text x="${g.X(h.x)}" y="${g.Y(h.y)+r*0.3}" text-anchor="middle" font-size="${r*0.8}" fill="#fff" font-weight="700" pointer-events="none">${esc(numFuro(h))}</text></g>`;});
+  p.holes.forEach((h,i)=>{const meuF=camsDoFuro(h).includes(meu);s+=`<g class="opd" data-oi="${i}">${ibgRing(h,g.X(h.x),g.Y(h.y),r)}<circle cx="${g.X(h.x)}" cy="${g.Y(h.y)}" r="${r}" fill="${operCor(h)}" stroke="${meuF?'#fff':'rgba(0,0,0,.5)'}" stroke-width="${r*(meuF?0.22:0.1)}"/>${perdX(h,g.X(h.x),g.Y(h.y),r)}${ehExtra(h)?`<circle cx="${g.X(h.x)}" cy="${g.Y(h.y)}" r="${r*1.35}" fill="none" stroke="#ffd43b" stroke-width="${r*0.12}" stroke-dasharray="${r*0.35} ${r*0.25}" pointer-events="none"/>`:''}<text x="${g.X(h.x)}" y="${g.Y(h.y)+r*0.3}" text-anchor="middle" font-size="${r*0.8}" fill="#fff" font-weight="700" pointer-events="none">${esc(numFuro(h))}</text></g>`;});
   const cams=camsPoly(p);
   operGeom=g;
   return `<div class="opmapw"><svg id="opMap" viewBox="0 0 ${g.W} ${g.H}" preserveAspectRatio="xMidYMid meet">${s}</svg></div>
-  <div class="oplg"><span><i style="background:#5b6676"></i>Pendente</span>${cams.map(c=>`<span><i style="background:${camCor(c)};${c===meu?'outline:2px solid #fff':''}"></i>${esc(camCurto(c))}</span>`).join('')}<span><i style="background:${ST.repasse.c}"></i>Repasse</span><span><i style="background:transparent;border:2px dashed #ffd43b"></i>Extra (XO = operador)</span></div>`;}
+  <div class="oplg"><span><i style="background:#5b6676"></i>Pendente</span>${cams.map(c=>`<span><i style="background:${camCor(c)};${c===meu?'outline:2px solid #fff':''}"></i>${esc(camCurto(c))}</span>`).join('')}<span><i style="background:${ST.repasse.c}"></i>Repasse</span><span><i style="background:transparent;border:2px dashed #ffd43b"></i>Extra (XO = operador)</span>${p.holes.some(h=>temLeg(h,'ibegel'))?`<span><i style="background:transparent;border:3px solid ${LGK.ibegel.c}"></i>Ibegel</span>`:''}</div>`;}
 function operMapaPinta(p,meu,h){const el=document.querySelector(`#opMap [data-oi="${p.holes.indexOf(h)}"] circle`);if(!el)return;el.setAttribute('fill',operCor(h));const mf=camsDoFuro(h).includes(meu);el.setAttribute('stroke',mf?'#fff':'rgba(0,0,0,.5)');}
 function operMapaMarca(i){document.querySelectorAll('#opMap .opd.sel').forEach(e=>e.classList.remove('sel'));const e=document.querySelector(`#opMap [data-oi="${i}"]`);if(e)e.classList.add('sel');}
 // nome do operador que está no caminhão (lembrado no celular; vai para o caminhão no polígono e para cada furo lançado)
@@ -3375,7 +3382,7 @@ function tabOper(p){
   const abertos=S.polys.filter(x=>situDe(x)==='aberto'||x.id===p.id);const v=x=>x==null?'':String(x).replace('.',',');
   const lista=operFiltro==='pend'?p.holes.filter(x=>x.status==='pendente'):operFiltro==='meus'?meus:p.holes;
   const linha=h=>{const i=p.holes.indexOf(h);const kgM=kgDoCam(h,meu);const outros=holeKg(h)-kgM;const st=h.status;const tampPad=tampoPadrao(p,h);const lim=limitesFuro(p,h);
-    return `<div class="opl ${st}${lim.length?' lim':''}" data-i="${i}"><div class="oplid"><b>${lim.length?'⛔ ':''}${esc(h.id)}</b>${areaDe(p,h)?`<em class="oparea" style="background:${areaCor(p,h.area)}">${esc(areaNome(p,h))}</em>`:''}${ehExtraOp(h)?'<em class="opadd">extra operador</em>':ehExtra(h)?'<em class="opadd">extra</em>':''}<span>${st==='pendente'?(h.agua!=='seca'?'💧':''):st==='carregado'?'✔':ST[st].n}${outros>0?' <i>+'+fmt(outros)+' '+esc(camsDoFuro(h).filter(c=>c!==meu).map(camCurto).join('+'))+'</i>':''}</span>${h.profProj!=null||h.obsCroqui?`<small class="opperf">${h.profProj!=null?'perf. '+fmt(h.profProj,1)+' m':''}${h.obsCroqui?' · '+esc(String(h.obsCroqui).replace(/_/g,' ')):''}</small>`:''}${h.med&&(h.profMed!=null||h.aguaM!=null)?`<small class="opperf opmd">📏 medido${h.aguaM?' · 💧 '+fmt(h.aguaM,1)+' m':''}</small>`:''}${h.oper&&st!=='pendente'?`<small class="opperf opnm">👷 ${esc(h.oper)}</small>`:''}</div>
+    return `<div class="opl ${st}${lim.length?' lim':''}" data-i="${i}"><div class="oplid"><b>${lim.length?'⛔ ':''}${esc(h.id)}</b>${areaDe(p,h)?`<em class="oparea" style="background:${areaCor(p,h.area)}">${esc(areaNome(p,h))}</em>`:''}${ehExtraOp(h)?'<em class="opadd">extra operador</em>':ehExtra(h)?'<em class="opadd">extra</em>':''}${temLeg(h,'ibegel')?`<em class="opibg" title="${esc(ibgTxt(h))}">🧨 IBEGEL${h.ibg?' '+fmt(h.ibg):''}</em>`:''}<span>${st==='pendente'?(h.agua!=='seca'?'💧':''):st==='carregado'?'✔':ST[st].n}${outros>0?' <i>+'+fmt(outros)+' '+esc(camsDoFuro(h).filter(c=>c!==meu).map(camCurto).join('+'))+'</i>':''}</span>${h.profProj!=null||h.obsCroqui?`<small class="opperf">${h.profProj!=null?'perf. '+fmt(h.profProj,1)+' m':''}${h.obsCroqui?' · '+esc(String(h.obsCroqui).replace(/_/g,' ')):''}</small>`:''}${h.med&&(h.profMed!=null||h.aguaM!=null)?`<small class="opperf opmd">📏 medido${h.aguaM?' · 💧 '+fmt(h.aguaM,1)+' m':''}</small>`:''}${h.oper&&st!=='pendente'?`<small class="opperf opnm">👷 ${esc(h.oper)}</small>`:''}</div>
     <input data-k="kg" class="${lim.some(x=>x.k==='kg')?'lim':''}" inputmode="decimal" enterkeyhint="next" value="${v(kgM||null)}" placeholder="${kgProj(p,h)!=null?fmt(kgProj(p,h)):'kg'}" aria-label="Carga do furo ${esc(h.id)}">
     <input data-k="pm" class="${lim.some(x=>x.k==='pb')?'lim':''}" inputmode="decimal" enterkeyhint="next" value="${v(h.profMed)}" placeholder="${h.profProj!=null?v(h.profProj):'m'}" aria-label="Profundidade do furo ${esc(h.id)}">
     <input data-k="tp" class="${lim.some(x=>x.k==='tp')?'lim':''}" inputmode="decimal" enterkeyhint="next" value="${v(h.tampao)}" placeholder="${tampPad!=null?v(tampPad):'m'}" aria-label="Tampão do furo ${esc(h.id)}">
@@ -4483,9 +4490,9 @@ function relatorio(p,modo){
   if(cams.length){L.push('');L.push('🚛 *Caminhões*');cams.forEach(c=>{const cd=camDif(p,c,Object.values(r.cam[c]).reduce((a,b)=>a+b,0));const eo=camOpDe(c)?camEstado(c,(agoraDados().find(x=>x.cam===c)||{}).last):null;L.push(`• ${c} – ${Object.entries(r.cam[c]).map(([pr,kg])=>`${pr} ${fmt(kg)} kg`).join(' / ')}${eo&&eo.man?' – '+OPST[eo.k].i+' '+OPST[eo.k].n+' '+hm(eo.desde):''}${(p.nfs||{})[c]?' – NF '+p.nfs[c]:''}${cd?` – NF x lançado ${cd.txt}${cd.ok?' ✔':' ⚠️'}`:''}`);});}
   const ac=acessRows(p,r).filter(a=>a.ret!=null);
   if(ac.length){L.push('');L.push('🧰 *Acessórios (saldo)*');ac.forEach(a=>L.push(`• ${a.n}: retirado ${fmt(a.ret)} | aplicado ${fmt(a.apl)} | devolvido ${fmt(a.dev||0)} | saldo ${fmt(a.saldo)}${a.saldo===0?' ✔':' ⚠️'}`));}
-  {const EM={adicional:'🟢',nao_furado:'🟣',repasse:'🟡',fora_malha:'🔵',perdido:'🔴',nao_carregado:'🟠',deck1:'🟤',deck2:'🟤🟤',deck3:'🟤🟤🟤'};
+  {const EM={adicional:'🟢',nao_furado:'🟣',repasse:'🟡',fora_malha:'🔵',ibegel:'🧨',perdido:'🔴',nao_carregado:'🟠',deck1:'🟤',deck2:'🟤🟤',deck3:'🟤🟤🟤'};
    const lg=LEG.map(s=>[s,p.holes.filter(h=>temLeg(h,s.k)).map(h=>h.id)]).filter(([,v])=>v.length);
-   if(lg.length){L.push('');L.push('🎨 *Condição dos furos (legenda)*');lg.forEach(([s,v])=>L.push(`${EM[s.k]} ${s.l}: ${v.length}${s.dk?'':` (${v.slice(0,15).join(', ')}${v.length>15?'…':''})`}`));}}
+   if(lg.length){L.push('');L.push('🎨 *Condição dos furos (legenda)*');lg.forEach(([s,v])=>L.push(`${EM[s.k]} ${s.l}: ${v.length}${s.dk?'':` (${v.slice(0,15).join(', ')}${v.length>15?'…':''})`}${s.k==='ibegel'&&p.holes.some(h=>temLeg(h,'ibegel')&&h.ibg)?` – ${fmt(p.holes.filter(h=>temLeg(h,'ibegel')).reduce((a,h)=>a+(h.ibg||0),0))} cartuchos`:''}`));}}
   const ck=p.check||{};if(ck.pre&&ck.pre.ts||ck.fim&&ck.fim.ts){L.push('');L.push('✅ *Liberação*');if(ck.pre&&ck.pre.ts)L.push(`• Antes do carregamento: ${ck.pre.nome} (${new Date(ck.pre.ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})})`);if(ck.fim&&ck.fim.ts)L.push(`• Fechamento: ${ck.fim.nome} (${new Date(ck.fim.ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})})`);}
   const po=p.pos;if(po&&po.ts){L.push('');L.push('🧨 *Pós-fogo*');L.push(`• Falhas: ${po.falhas&&po.falhas.length?po.falhas.length+' ('+po.falhas.join(', ')+')':'nenhuma'}`);if(po.frag)L.push(`• Fragmentação: ${FRAG[po.frag]}${po.matacoes!=null?' | matacões: '+po.matacoes:''}`);L.push(`• Ultralançamento: ${po.ultra==='sim'?'houve'+(po.ultraDist!=null?' ('+fmt(po.ultraDist)+' m)':''):'não houve'}`);if(po.fumaca)L.push(`• Fumaça: ${FUMACA[po.fumaca]}`);if(po.vib!=null||po.ruido!=null)L.push(`• Vibração ${po.vib!=null?fmt(po.vib,1)+' mm/s':'–'} | pressão acústica ${po.ruido!=null?fmt(po.ruido,0)+' dB':'–'}`);if(po.obs)L.push('• '+po.obs);}
   const obs=p.holes.filter(h=>h.obs).map(h=>`• ${h.id}: ${h.obs}`);
