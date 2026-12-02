@@ -195,6 +195,29 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
       await page.evaluate(() => go('home'));
     }
   });
+  await passo('🧹 Limpar excluídos: só admin vê, lista, confirma e apaga (base simulada)', async () => {
+    const pedidos = [];
+    await page.route('**/functions/v1/carregamento', async r => {
+      const b = JSON.parse(r.request().postData() || '{}'); pedidos.push(b);
+      const resp = b.acao === 'limpar_listar' ? { dias: b.dias, polys: [{ id: 'teste123', pol: '999', banco: '1180', data: '2026-11-01', excluido_em: '2026-11-01T10:00:00Z', excluido_por: 'Teste', furos: 50, bytes_base: 300000, arquivos: 2, bytes_arquivos: 900000 }] }
+        : b.acao === 'limpar_apagar' ? { ok: true, apagados: b.ids, arquivos: 2, bytes: 1200000 }
+        : { agora: new Date().toISOString(), usuario: { nome: 'Teste', login: 'teste', admin: true }, polys: [], furos: [] };
+      await r.fulfill({ status: 200, contentType: 'application/json', headers: { 'access-control-allow-origin': '*' }, body: JSON.stringify(resp) });
+    });
+    await page.evaluate(() => { SY().token = 'tk'; SY().admin = false; go('home'); });
+    confere(!(await page.$('#syLimpa')), 'botão aparece para quem não é admin');
+    await page.evaluate(() => { SY().admin = true; atualizaTelaSync(); });
+    await page.click('#syLimpa');
+    await page.waitForSelector('#lxList input[data-id="teste123"]');
+    confere((await page.textContent('#lxTot')).includes('1,1 MB'), 'total errado: ' + await page.textContent('#lxTot'));
+    await page.click('#lxGo'); await page.click('#cOk');
+    await page.waitForFunction(() => /Apagado/.test(document.querySelector('#toast').textContent));
+    const ap = pedidos.find(p => p.acao === 'limpar_apagar');
+    confere(ap && ap.dias === 7 && ap.ids.join() === 'teste123', 'pedido de apagar errado: ' + JSON.stringify(ap));
+    v.semErro('limpar excluídos');
+    await page.evaluate(() => { SY().token = null; SY().admin = false; save(); });
+    await page.unroute('**/functions/v1/carregamento');
+  });
   await ctx.close();
 }
 
