@@ -536,12 +536,41 @@ async function syncNow(){
     Object.keys(y.dp).forEach(k=>{if(y.dp[k]<=t0){delete y.dp[k];if(y.del)delete y.del[k];}});
     Object.keys(y.df).forEach(k=>{if(y.df[k]<=t0){delete y.df[k];const f=furos.find(q=>FK(q.poly_id,q.furo_id)===k);if(f)guardaBase(k,f.doc);}});
     aplicarRemoto(d);setTimeout(nuvemArquivos,300);
-    y.desde=d.agora;y.ultima=Date.now();if(d.usuario)y.nome=d.usuario.nome;syncMsg='';
+    y.desde=d.agora;y.ultima=Date.now();if(d.usuario){y.nome=d.usuario.nome;y.admin=!!d.usuario.admin;}syncMsg='';
     save();
   }catch(e){
     if(e.sair){y.token=null;syncMsg='Sessão expirada. Entre de novo.';save();}
     else syncMsg=e instanceof TypeError?'Sem conexão com a base — os lançamentos ficam guardados no celular e sobem quando tiver sinal.':e.message;
   }finally{syncing=false;atualizaTelaSync();}
+}
+/* ===== Limpar excluídos (só admin): apaga DE VEZ da base os polígonos excluídos há mais de 7 dias (1 semana), com furos, croqui e fotos ===== */
+const tamTxt=b=>b>=1048576?(b/1048576).toLocaleString('pt-BR',{maximumFractionDigits:1})+' MB':Math.max(1,Math.round(b/1024))+' KB';
+async function limparExcluidos(){const dias=7;
+  const y=SY();if(!y.token||!y.admin)return;
+  openSheet(`<h3>🧹 Limpar excluídos</h3><p class="mut">Buscando na base…</p>`);
+  let r;try{r=await api({acao:'limpar_listar',token:y.token,dias});}catch(e){openSheet(`<h3>🧹 Limpar excluídos</h3><div class="hint">${esc(e.message)}</div><div class="btns"><button class="btn" onclick="closeSheet()">Fechar</button></div>`);return;}
+  const L=r.polys||[];const tot=x=>(+x.bytes_base||0)+(+x.bytes_arquivos||0);
+  const nomeP=x=>[x.pol,x.banco].filter(Boolean).join(' · ')||x.id;
+  const sel=new Set(L.map(x=>x.id));
+  const pinta=()=>{const s=L.filter(x=>sel.has(x.id));const b=s.reduce((a,x)=>a+tot(x),0);
+    $('#lxTot').innerHTML=s.length?`<b>${s.length}</b> polígono(s) · libera cerca de <b>${tamTxt(b)}</b>`:'Nada marcado';$('#lxGo').disabled=!s.length;};
+  openSheet(`<h3>🧹 Limpar excluídos</h3>
+    <p class="mut" style="margin:0 0 6px">Apaga <b>de vez</b> da base os polígonos excluídos há mais de <b>1 semana</b>, com os furos, o croqui e as fotos deles. Não dá para desfazer. Polígono que não foi excluído nunca é apagado.</p>
+    <div class="hint">Antes, baixe o que precisar (PDF, planilha, backup). Depois de apagar, não tem mais como restaurar.</div>
+    ${L.length?`<div id="lxList" style="max-height:45vh;overflow:auto;margin:8px 0">${L.map(x=>`<label style="display:flex;gap:8px;align-items:flex-start;padding:6px 0;border-bottom:1px solid rgba(128,128,128,.2);font-weight:normal"><input type="checkbox" data-id="${esc(x.id)}" checked style="width:auto;min-height:0;margin-top:3px"><span><b>${esc(nomeP(x))}</b>${x.data?' · '+esc(x.data):''}<br><span class="mut">excluído em ${new Date(x.excluido_em).toLocaleDateString('pt-BR')} por ${esc(x.excluido_por||'?')} · ${x.furos} furo(s) · ${x.arquivos} arquivo(s) · ${tamTxt(tot(x))}</span></span></label>`).join('')}</div>`
+      :`<div class="hint">Nenhum polígono excluído há mais de 1 semana. Quem foi excluído há menos tempo aparece aqui depois de 7 dias.</div>`}
+    <p id="lxTot" style="margin:6px 0"></p>
+    <div class="btns"><button class="btn" id="lxNo">Fechar</button><button class="btn bad" id="lxGo">Apagar de vez</button></div>`);
+  $('#lxNo').onclick=closeSheet;
+  document.querySelectorAll('#lxList input[data-id]').forEach(c=>c.onchange=()=>{c.checked?sel.add(c.dataset.id):sel.delete(c.dataset.id);pinta();});
+  pinta();
+  $('#lxGo').onclick=()=>{const ids=[...sel];const b=L.filter(x=>sel.has(x.id)).reduce((a,x)=>a+tot(x),0);
+    confirmBox(`Apagar DE VEZ ${ids.length} polígono(s) excluído(s) da base (cerca de ${tamTxt(b)})? Furos, croquis e fotos deles somem para toda a equipe e não dá para desfazer.`,async()=>{
+      openSheet(`<h3>🧹 Limpar excluídos</h3><p class="mut">Apagando…</p>`);
+      try{const k=await api({acao:'limpar_apagar',token:y.token,dias:r.dias,ids});closeSheet();
+        toast(`Apagado(s) ${k.apagados.length} polígono(s) · ${k.arquivos} arquivo(s) · liberou cerca de ${tamTxt(k.bytes||0)}`,4500);}
+      catch(e){openSheet(`<h3>🧹 Limpar excluídos</h3><div class="hint">${esc(e.message)}</div><div class="btns"><button class="btn" onclick="closeSheet()">Fechar</button></div>`);}
+    },'Apagar de vez');};
 }
 const avisosRem=[];
 function aplicarRemoto(d){
@@ -582,7 +611,7 @@ function atualizaTelaSync(){const el=$('#syncBox');if(el)el.innerHTML=syncBoxHTM
 let syncAba='entrar';const syF={nome:'',login:'',senha:'',cod:''};
 function syncBoxHTML(){
   const y=SY();
-  if(y.token){const n=pendentes();return`<h2>Equipe online</h2><p style="margin:0">Conectado como <b>${esc(y.nome||y.login)}</b></p><p class="mut" style="margin:4px 0 0">${y.ultima?'Última sincronização: '+new Date(y.ultima).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Ainda não sincronizou'}${n?` · <b style="color:#c92a2a">${esc(pendTxt())}</b>`:' · tudo enviado'}</p>${syncMsg?`<div class="hint">${esc(syncMsg)}</div>`:''}<div class="btns"><button class="btn" id="syGo">${syncing?'Sincronizando…':'Sincronizar agora'}</button><button class="btn" id="syAv">${S.ui&&S.ui.avisos?'🔔 Avisos ligados':'🔕 Ligar avisos da equipe'}</button><button class="btn" id="syOut">Sair</button></div>${y.fq&&Object.keys(y.fq).length?`<p class="mut" style="margin:6px 0 0">${Object.keys(y.fq).length} foto(s) aguardando envio</p>`:''}`;}
+  if(y.token){const n=pendentes();return`<h2>Equipe online</h2><p style="margin:0">Conectado como <b>${esc(y.nome||y.login)}</b></p><p class="mut" style="margin:4px 0 0">${y.ultima?'Última sincronização: '+new Date(y.ultima).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'Ainda não sincronizou'}${n?` · <b style="color:#c92a2a">${esc(pendTxt())}</b>`:' · tudo enviado'}</p>${syncMsg?`<div class="hint">${esc(syncMsg)}</div>`:''}<div class="btns"><button class="btn" id="syGo">${syncing?'Sincronizando…':'Sincronizar agora'}</button><button class="btn" id="syAv">${S.ui&&S.ui.avisos?'🔔 Avisos ligados':'🔕 Ligar avisos da equipe'}</button><button class="btn" id="syOut">Sair</button>${y.admin?'<button class="btn bad" id="syLimpa">🧹 Limpar excluídos</button>':''}</div>${y.fq&&Object.keys(y.fq).length?`<p class="mut" style="margin:6px 0 0">${Object.keys(y.fq).length} foto(s) aguardando envio</p>`:''}`;}
   return`<h2>Equipe online</h2><p class="mut" style="margin:0 0 8px">Entre para lançar no mesmo polígono que o resto da equipe. Sem entrar, os dados ficam só neste celular.</p>
   <div class="seg" id="syTab"><button data-a="entrar" class="${syncAba==='entrar'?'on':''}">Entrar</button><button data-a="cadastrar" class="${syncAba==='cadastrar'?'on':''}">Criar conta</button></div>
   ${syncAba==='cadastrar'?`<label>Seu nome</label><input id="syNome" value="${esc(syF.nome)}" placeholder="como aparece no relatório">`:''}
@@ -595,7 +624,8 @@ function bindSyncBox(){
   const y=SY();
   if($('#syGo'))$('#syGo').onclick=()=>syncNow();
   if($('#syAv'))$('#syAv').onclick=async()=>{const on=!(S.ui&&S.ui.avisos);if(on&&'Notification' in window&&Notification.permission==='default'){try{await Notification.requestPermission();}catch(e){}}S.ui=Object.assign(S.ui||{},{avisos:on});save();atualizaTelaSync();toast(on?'Você vai ser avisado quando um furo da equipe sair do projeto':'Avisos desligados');};
-  if($('#syOut'))$('#syOut').onclick=()=>confirmBox(pendentes()?`Ainda há ${pendTxt()} para a base. Sair mesmo assim? Eles continuam neste celular e sobem quando alguém entrar de novo NESTE aparelho. Não apague o app nem troque de tablet antes disso.`:'Sair da conta da equipe?',()=>{y.token=null;y.nome='';y.login='';save();atualizaTelaSync();},'Sair');
+  if($('#syLimpa'))$('#syLimpa').onclick=()=>limparExcluidos();
+  if($('#syOut'))$('#syOut').onclick=()=>confirmBox(pendentes()?`Ainda há ${pendTxt()} para a base. Sair mesmo assim? Eles continuam neste celular e sobem quando alguém entrar de novo NESTE aparelho. Não apague o app nem troque de tablet antes disso.`:'Sair da conta da equipe?',()=>{y.token=null;y.nome='';y.login='';y.admin=false;save();atualizaTelaSync();},'Sair');
   [['syNome','nome'],['syLogin','login'],['sySenha','senha'],['syCod','cod']].forEach(([id,k])=>{const e=$('#'+id);if(e)e.oninput=()=>syF[k]=e.value;});
   document.querySelectorAll('#syTab button').forEach(b=>b.onclick=()=>{syncAba=b.dataset.a;syncMsg='';atualizaTelaSync();});
   if($('#syEnt'))$('#syEnt').onclick=async()=>{
@@ -922,7 +952,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-02.3';
+const APP_VER='2026-12-02.4';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
