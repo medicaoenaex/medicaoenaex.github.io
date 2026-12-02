@@ -268,7 +268,7 @@ header h1 .logo svg{width:24px;height:24px}
 .opl.flash{box-shadow:inset 0 0 0 3px #ffb11f}
 .opperf.opmd{color:#74c0fc;font-weight:700}
 .mdbusca{display:flex;gap:6px;align-items:center;border:2px solid #339af0;border-radius:12px;padding:4px 6px;margin:0 0 6px;background:#0d1420}.mdbusca>span{font-size:20px}.mdbusca input{flex:1;min-width:0;font-size:22px;font-weight:800;height:46px;border:0!important;background:transparent;color:inherit;box-shadow:none!important}.mdbusca .btn{min-width:44px;min-height:44px;font-size:20px;font-weight:800}
-.mdw{overflow:auto;max-height:66vh;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y}#mdMap{display:block;margin:auto}#mdMap .opd{cursor:pointer}.mdsel{animation:mdp 1.2s ease-in-out infinite}@keyframes mdp{50%{opacity:.35}}
+.mdw{overflow:auto;max-height:66vh;-webkit-overflow-scrolling:touch;touch-action:pan-x pan-y;overscroll-behavior:contain;overflow-anchor:none}.sheet,.panel{overscroll-behavior:contain}#mdMap{display:block;margin:auto}#mdMap .opd{cursor:pointer}.mdsel{animation:mdp 1.2s ease-in-out infinite}@keyframes mdp{50%{opacity:.35}}
 .mdk{font-size:13px;color:var(--mut);margin-left:8px}.mdk b{color:#fff}.mdid{font-size:30px;color:#ffd43b}.mdcrop{background:#0b1320;border:1px solid var(--line);border-radius:10px;height:150px}.mdcrop svg{width:100%;height:100%;display:block}
 .mdin{display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.mdin label{font-size:13px;color:var(--mut);font-weight:700}.mdin input{width:100%;font-size:26px;font-weight:800;height:60px;text-align:center;margin-top:2px}
 .mdli{display:grid;grid-template-columns:70px 1fr auto;gap:8px;align-items:center;padding:12px 4px;border-bottom:1px solid var(--line);cursor:pointer}.mdli b{font-size:20px}.mdli small{color:var(--mut)}
@@ -341,8 +341,8 @@ const densNum=v=>{let n=num(v);if(n==null)return null;if(n>100)n=n/1000;return M
 const densFora=n=>n!=null&&(n<0.5||n>1.6);
 const holeKg=h=>(h.decks||[]).reduce((s,d)=>s+(num(d.kg)||0),0);
 
-function closeSheet(){$('#sheet').classList.add('hidden');$('#sheet').innerHTML='';}
-function openSheet(html){const s=$('#sheet');s.innerHTML=`<div class="panel">${html}</div>`;s.classList.remove('hidden');s.onclick=e=>{if(e.target===s)closeSheet();};}
+function closeSheet(){$('#sheet').classList.add('hidden');$('#sheet').innerHTML='';const f=closeSheet._f;closeSheet._f=null;if(f)f();}
+function openSheet(html){closeSheet._f=null;const s=$('#sheet');s.innerHTML=`<div class="panel">${html}</div>`;s.classList.remove('hidden');s.onclick=e=>{if(e.target===s)closeSheet();};}
 function confirmBox(msg,ok,label='Confirmar'){openSheet(`<h3>Confirmar</h3><p>${esc(msg)}</p><div class="btns"><button class="btn" id="cNo">Cancelar</button><button class="btn pri" id="cOk">${esc(label)}</button></div>`);$('#cNo').onclick=closeSheet;$('#cOk').onclick=()=>{closeSheet();ok();};}
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Copiado');}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(_){}ta.remove();toast(ok?'Copiado':'Selecione o texto e copie manualmente');}}
 function exportBox(title,name,text,mime){
@@ -568,7 +568,7 @@ function aplicarRemoto(d){
   });
   if(avisosRem.length){notificar(avisosRem.length===1?'Furo fora do projeto':avisosRem.length+' furos fora do projeto',avisosRem.slice(0,4).join('\n'));avisosRem.length=0;}
   if(mudou&&view==='poly'&&tab==='oper')opStAtualiza();
-  if(mudou){if(view==='home')renderHome();else if(view==='cam'&&$('#sheet').classList.contains('hidden'))renderCam();else if(view==='poly'&&$('#sheet').classList.contains('hidden')&&!((tab==='oper'||tab==='med')&&operSujo))renderPoly();}
+  if(mudou){if(view==='home')renderHome();else if(view==='cam'&&$('#sheet').classList.contains('hidden'))renderCam();else if(view==='poly'&&$('#sheet').classList.contains('hidden')&&!((tab==='oper'||tab==='med')&&operSujo))refazPoly();}
 }
 function atualizaTelaSync(){const el=$('#syncBox');if(el)el.innerHTML=syncBoxHTML();bindSyncBox();}
 let syncAba='entrar';const syF={nome:'',login:'',senha:'',cod:''};
@@ -779,7 +779,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-11-27.9';
+const APP_VER='2026-12-01.1';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -1194,8 +1194,10 @@ function artBancada(p){
   g+=`<rect x="0" y="${H-6}" width="${W*pct/100}" height="6" fill="url(#pg)"/>`;
   return `<div class="banc"><svg viewBox="0 0 ${W} ${H}" aria-hidden="true"><defs><linearGradient id="rk" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#252b37"/><stop offset="1" stop-color="#121722"/></linearGradient><linearGradient id="cl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffb11f"/><stop offset="1" stop-color="#e8341c"/></linearGradient><linearGradient id="pg"><stop offset="0" stop-color="#ffb11f"/><stop offset="1" stop-color="#e8341c"/></linearGradient><radialGradient id="hb2"><stop offset="0" stop-color="#fff1d6"/><stop offset=".3" stop-color="#ffb11f"/><stop offset="1" stop-color="#e8341c" stop-opacity="0"/></radialGradient></defs>${g}</svg><div class="bt">Bancada · ${esc(p.banco||'')}</div><div class="bn">${pct}%</div><div class="bs">${c}/${t} furos carregados</div></div>`;
 }
+let rpUlt='';
 function renderPoly(){setTimeout(()=>{try{raioChecar(cur());}catch(e){}},0);
   const p=cur();if(!p){go('home');return;}
+  const rpK=p.id+'|'+tab,rpY=rpK===rpUlt?scrollY:null;rpUlt=rpK;if(rpY!=null){const a=$('#app');if(a)a.style.minHeight=a.offsetHeight+'px';}
   $('#ttl').textContent=`POL ${p.pol} · ${p.mina}`;if(tab!=='mapa'&&gpsOn)gpsStop();
   const h=$('#hdrBtn');h.style.display='';h.textContent='⋯';h.onclick=polyMenu;
   const tabs=[['mapa','Mapa'],['oper','👷 Operador'],['med','📏 Medição'],['lista','Lista'],['conf','Projeto x Exec.'],['tempo','Temporização'],['resumo','Caminhões e consumo'],['liber','Liberação'],['pos','Pós-fogo'],['relatorio','Relatório']];
@@ -1203,7 +1205,10 @@ function renderPoly(){setTimeout(()=>{try{raioChecar(cur());}catch(e){}},0);
   $('#app').innerHTML=html;planWBarra();
   document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderPoly();});
   ({mapa:tabMapa,oper:tabOper,med:tabMed,lista:tabLista,conf:tabConf,tempo:tabTempo,resumo:tabResumo,liber:tabLiber,pos:tabPos,relatorio:tabRelatorio})[tab](p);
+  if(rpY!=null){$('#app').style.minHeight='';if(Math.abs(scrollY-rpY)>1)scrollTo(0,rpY);}
 }
+// dados novos (equipe/planilha): na Medição só repinta os furos, sem mexer no croqui; nas outras abas redesenha
+function refazPoly(){const p=cur();if(p&&tab==='med'&&$('#mdMap')&&!medListaOn&&medRepinta(p))return;renderPoly();}
 const p0=()=>cur();
 function polyMenu(){
   openSheet(`<h3>Polígono<button class="btn sm" id="mClose">Fechar</button></h3><div class="btns" style="flex-direction:column"><button class="btn pri" id="mWpp">📲 Resumo para o WhatsApp</button><button class="btn" id="mPlE">Gerar planilha de carregamento (modelo Enaex)</button><button class="btn" id="mPlW">📗 Acompanhar planilha (preenche o app sozinho)</button><button class="btn" id="mPlI">Importar planilha preenchida</button><button class="btn" id="mTz">Importar tempos de detonação</button><button class="btn" id="mMed">Atualizar com a medição (Medição Enaex)</button><button class="btn pri" id="mProj">Plano de fogo (diâmetro, malha, produto, carga, tampão)</button><button class="btn" id="mPrint">Relatório completo (imprimir / PDF)</button><button class="btn" id="mCpdf">Croqui em PDF (A4 / A3)</button><button class="btn" id="mLote">Lotes em uso (produto, booster, detonador)</button><button class="btn" id="mEdit">Editar dados (mina, POL, data…)</button><button class="btn" id="mAdd">Adicionar furo extra</button><button class="btn" id="mBg">${p0().bg?'Trocar / reposicionar croqui de fundo':'Colocar croqui de fundo (PDF ou foto)'}</button>${p0().bg?'<button class="btn" id="mBgDel">Remover croqui de fundo</button>':''}<button class="btn" id="mRaio">${S.raioOff?'⚡ Ligar alerta de raio':'⚡ Desligar alerta de raio'}</button><button class="btn" id="mCsv">Exportar furos (CSV / Excel)</button><button class="btn bad" id="mDel">Excluir polígono</button></div>`);
@@ -2899,7 +2904,7 @@ function renderIndic(){
 
 /* ===== Aba 📏 Medição: medição real dos furos no campo PELO CROQUI (quem mede se posiciona no mapa e toca no furo)
    grava nos mesmos campos do furo (profMed, aguaM/agua, tampao): a aba Operador já abre com esses valores ===== */
-let medFiltro='falta',medZoom=1,medSel=-1,medListaOn=false,medLeg=null; // medLeg: condição destacada pela barra de legenda
+let medFiltro='falta',medZoom=1,medSel=-1,medListaOn=false,medLeg=null,medPos=null; // medPos: onde o croqui estava rolado (volta igual ao redesenhar) // medLeg: condição destacada pela barra de legenda
 const medBN=v=>buscaNorm(v); // mesma busca da aba Operador (L1-F1 = l1f1)
 function medAchar(p,q){q=medBN(q);if(!q)return -1;let b=-1,bn=9;p.holes.forEach((h,i)=>{const id=medBN(h.id);const n=id===q?0:id.startsWith(q)?1:id.includes(q)?2:9;if(n<bn){bn=n;b=i;}});return b;}
 const medFeito=h=>!!h.med||h.profMed!=null;
@@ -2978,7 +2983,10 @@ function tabMed(p){
   <button class="btn" id="mdLT" style="width:100%;min-height:48px;margin:0 0 8px">${medListaOn?'Esconder lista ▴':'Ver em lista ▾'}</button>
   ${medListaOn?`<div class="seg" id="mdF" style="margin:0 0 8px">${[['falta','Falta medir'],['feito','Medidos'],['raso','Rasos'],['todos','Todos']].map(([k,t])=>`<button data-f="${k}" class="${medFiltro===k?'on':''}">${t}</button>`).join('')}</div>
   <div class="card op" style="padding:4px 8px">${lista.map(h=>{const i=p.holes.indexOf(h);return `<div class="mdli" data-li="${i}"><b>${esc(h.id)}</b><span>${h.profMed!=null?fmt(h.profMed,1)+' m':'–'}${h.aguaM>0?' · 💧 '+fmt(h.aguaM,1):''}${h.tampao!=null?' · tp '+fmt(h.tampao,1):''}</span><small>${esc(medStTxt(p,h))}</small></div>`;}).join('')||`<p class="mut" style="padding:10px">${medFiltro==='falta'?'Todos os furos já foram medidos 👍':'Nada aqui.'}</p>`}</div>`:''}`;
-  const sv=$('#mdMap'),mw=$('#mdW');sv._g=g;sv._p=p;
+  const sv=$('#mdMap'),mw=$('#mdW');sv._g=g;sv._p=p;sv._n=p.holes.length;
+  // croqui parado: volta para onde estava (o croqui só anda quando a pessoa arrasta, dá zoom ou busca um furo)
+  if(medPos&&medPos.pid===p.id&&Math.abs(medPos.z-medZoom)<1e-6){mw.scrollLeft=medPos.l;mw.scrollTop=medPos.t;}
+  mw.addEventListener('scroll',()=>{medPos={pid:p.id,z:medZoom,l:mw.scrollLeft,t:mw.scrollTop};},{passive:true});
   $('#mdOp').onclick=()=>{tab='oper';renderPoly();};$('#mdPdf').onclick=()=>medPdfMenu(p);
   $('#mdLT').onclick=()=>{medListaOn=!medListaOn;tabMed(p);};
   document.querySelectorAll('#mdLg .lgc').forEach(x=>x.onclick=()=>{medLeg=medLeg===x.dataset.lg?null:x.dataset.lg;
@@ -2989,16 +2997,23 @@ function tabMed(p){
   document.querySelectorAll('#mdF button').forEach(x=>x.onclick=()=>{medFiltro=x.dataset.f;tabMed(p);});
   document.querySelectorAll('[data-li]').forEach(x=>x.onclick=()=>{const i=+x.dataset.li;medMarca(p,i);medCentra(i);setTimeout(()=>medPainel(p,i),350);});
   $('#mdZp').onclick=()=>medZoomAplica(medZoom*1.6);$('#mdZm').onclick=()=>medZoomAplica(medZoom/1.6);$('#mdZf').onclick=()=>medZoomAplica(1);
-  let ign=0;
-  sv.querySelectorAll('.opd').forEach(e=>e.onclick=()=>{if(ign>Date.now())return;const i=+e.dataset.mi;medMarca(p,i);medPainel(p,i);});
+  medLiga(p,sv);
   // pinça com dois dedos: aproxima só o croqui
   {let d0=0,k=1,c=null;const dist=t=>Math.hypot(t[0].clientX-t[1].clientX,t[0].clientY-t[1].clientY);
    mw.addEventListener('touchstart',e=>{if(e.touches.length===2){d0=dist(e.touches);k=1;const r=mw.getBoundingClientRect();c=[(e.touches[0].clientX+e.touches[1].clientX)/2-r.left,(e.touches[0].clientY+e.touches[1].clientY)/2-r.top];}},{passive:true});
    mw.addEventListener('touchmove',e=>{if(e.touches.length===2&&d0){if(e.cancelable)e.preventDefault();k=dist(e.touches)/d0;sv.style.transformOrigin=`${mw.scrollLeft+c[0]}px ${mw.scrollTop+c[1]}px`;sv.style.transform=`scale(${k})`;}},{passive:false});
-   mw.addEventListener('touchend',e=>{if(d0&&e.touches.length<2){const kk=k;d0=0;sv.style.transform='';ign=Date.now()+400;if(Math.abs(kk-1)>0.05)medZoomAplica(medZoom*kk,c[0],c[1]);}});}
+   mw.addEventListener('touchend',e=>{if(d0&&e.touches.length<2){const kk=k;d0=0;sv.style.transform='';medIgn=Date.now()+400;if(Math.abs(kk-1)>0.05)medZoomAplica(medZoom*kk,c[0],c[1]);}});}
   const bq=$('#mdBq');bq.oninput=()=>{const i=medAchar(p,bq.value);if(i>=0){medMarca(p,i);medCentra(i);}};
   bq.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const i=medAchar(p,bq.value);if(i<0){toast('Furo não encontrado');return;}bq.value='';bq.blur();medMarca(p,i);medCentra(i);setTimeout(()=>medPainel(p,i),350);}};
 }
+let medIgn=0; // depois da pinça, ignora o toque que sobra
+function medLiga(p,sv){sv.querySelectorAll('.opd').forEach(e=>e.onclick=()=>{if(medIgn>Date.now())return;const i=+e.dataset.mi;medMarca(p,i);medPainel(p,i);});}
+// repinta só os furos (cores/condição) no croqui que já está na tela: não mexe em zoom nem rolagem
+function medRepinta(p){const sv=$('#mdMap');if(!sv||!sv._g||sv._p!==p||sv._n!==p.holes.length)return false;
+  const g=geom(p);if(Math.abs(g.W-sv._g.W)>1e-6||Math.abs(g.H-sv._g.H)>1e-6)return false;sv._g=g;
+  sv.innerHTML=medFurosSVG(p,g,medSel,'mi');medLiga(p,sv);
+  const at=p.holes.filter(x=>x.status!=='perdido'&&x.status!=='nao');const k=document.querySelector('.mdk b');if(k)k.textContent=at.filter(medFeito).length+'/'+at.length;
+  return true;}
 // painel do furo: recorte do croqui em volta dele (para conferir que é o furo certo) + profundidade, água e tampão
 function medPainel(p,i){const h=p.holes[i];if(!h)return;const pr=projDe(p,h);const v=x=>x==null?'':String(x).replace('.',',');
   const g=geom(p),R=Math.max(espacoFuros(p)*2.2,g.r*7);const cx=g.X(h.x),cy=g.Y(h.y);
@@ -3012,6 +3027,11 @@ function medPainel(p,i){const h=p.holes[i];if(!h)return;const pr=projDe(p,h);con
   <div class="lggrid cur" id="mmLg" style="margin:2px 0 8px">${LEG.map(x=>lgChip(x,temLeg(h,x.k),null,`data-lg="${x.k}"`,1)).join('')}</div>
   <button class="btn ok opgo" id="mmOk">✔ Salvar furo ${esc(h.id)}</button>`);
   const o=Object.assign({},h,{cond:[...(h.cond||[])]}); // condição escolhida no painel (vale ao salvar)
+  {const mw=$('#mdW'),y=scrollY,l=mw?mw.scrollLeft:0,t=mw?mw.scrollTop:0;
+   const volta=()=>{if(scrollY!==y)scrollTo(0,y);const m=$('#mdW');if(m&&(m.scrollLeft!==l||m.scrollTop!==t)){m.scrollLeft=l;m.scrollTop=t;}};
+   closeSheet._f=()=>{volta();requestAnimationFrame(volta);let tm=setTimeout(fim,450);const vv=window.visualViewport;
+     function fim(){clearTimeout(tm);removeEventListener('touchstart',fim,true);if(vv)vv.removeEventListener('resize',volta);}
+     addEventListener('touchstart',fim,{capture:true,passive:true});if(vv)vv.addEventListener('resize',volta);};}
   const av=()=>{const pm=num($('#mmP').value);const b=pm!=null?profBaixa(p,h,pm):null;const e=$('#mmAv');e.style.cssText=b?'background:#c92a2a;color:#fff;border-radius:10px;padding:8px 10px':'';e.textContent=b?'⛔ '+b.t:pm!=null&&h.profProj!=null&&pm<h.profProj-(pr.tolProf??0.5)?'⚠️ '+fmt(h.profProj-pm,1)+' m mais raso que o projeto':'';};
   $('#mmP').oninput=av;av();
   $('#mmX').onclick=closeSheet;
@@ -4090,7 +4110,7 @@ async function planWTick(pid,k,forcar){const w=planW[pid]&&planW[pid][k];if(!w||
     if(mud.length){planAplicar(p,mud,'planilha acompanhada '+w.nome);w.ult={n:mud.length,ids:mud.map(m=>m.h.id),t:Date.now()};
       planFlash={ids:new Set(mud.map(m=>String(m.h.id))),ate:Date.now()+9000};if(corPor!=='caminhao')setCorPor('caminhao');
       const ids=mud.slice(0,5).map(m=>m.h.id).join(', ')+(mud.length>5?'…':'');toast(`📗 ${w.nome}: ${mud.length} furo(s) atualizados (${ids})`,3500);
-      if(S.cur===pid&&view==='poly'&&$('#sheet').classList.contains('hidden')&&!((tab==='oper'||tab==='med')&&operSujo))renderPoly();else if(view==='home'&&$('#sheet').classList.contains('hidden'))renderHome();else planWBarra();}
+      if(S.cur===pid&&view==='poly'&&$('#sheet').classList.contains('hidden')&&!((tab==='oper'||tab==='med')&&operSujo))refazPoly();else if(view==='home'&&$('#sheet').classList.contains('hidden'))renderHome();else planWBarra();}
     else planWBarra();
     planWGuardar(pid);
   }finally{w.lendo=false;}
