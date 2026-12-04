@@ -336,6 +336,7 @@ const $=s=>document.querySelector(s);
 const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const num=v=>{if(v==null||v==='')return null;if(typeof v==='number')return isNaN(v)?null:v;let t=String(v).replace(/\s/g,'');if(t.includes(',')&&t.includes('.'))t=t.lastIndexOf(',')>t.lastIndexOf('.')?t.replace(/\./g,'').replace(',','.'):t.replace(/,/g,'');else t=t.replace(',','.');const n=parseFloat(t);return isNaN(n)?null:n;};
 const fmt=(n,d=0)=>n==null||isNaN(n)?'–':Number(n).toLocaleString('pt-BR',{minimumFractionDigits:d,maximumFractionDigits:d});
+const fmtKg=v=>fmt(v,Math.abs(v%1)>1e-9?1:0);
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const today=()=>{const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');};
 const fmtC=n=>String(Math.round(n*1000)/1000).replace('.',',');
@@ -952,7 +953,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-02.6';
+const APP_VER='2026-12-04.2';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -1072,10 +1073,30 @@ function profMinFuro(p,h){const pr=projDe(p,h);const c=num(pr.cota),pc=num(pr.co
   return v>0?{v,a,m,c,pc,t:a!=null&&a>=(m||0)?`${fmt(pc,0)}% da cota ${fmt(c,1)} m`:`mínimo ${fmt(m,1)} m`}:null;}
 function profBaixa(p,h,prof){if(!h||h.status==='perdido'||h.status==='nao')return null;const pf=prof!==undefined?prof:(h.profMed??h.profProj);if(pf==null||!(pf>0))return null;
   const m=profMinFuro(p,h);if(!m||pf>=m.v-1e-6)return null;return{k:'pb',pf,m,t:`metragem baixa: ${fmt(pf,1)} m (menos que ${fmt(m.v,1)} m = ${m.t})`};}
-const limTit=l=>l.length&&l.every(x=>x.k==='pb')?'⛔ METRAGEM BAIXA':'⛔ PASSOU DO LIMITE DO PROJETO';
+const LIM_TIT={pb:'⛔ METRAGEM BAIXA',ks:'⛔ CARGA ESTRANHA',pc:'⛔ PERDIDO COM CARGA'};
+const limTit=l=>!l.length?'':LIM_TIT[l[0].k]&&l.every(x=>x.k===l[0].k)?LIM_TIT[l[0].k]:l.some(x=>x.k==='ks'||x.k==='pc')?'⛔ CONFIRA O FURO':'⛔ PASSOU DO LIMITE DO PROJETO';
+// carga estranha: igual à profundidade (digitaram a prof. no lugar da carga, ex.: 5 kg num furo de 5 m)
+// ou muito abaixo do que o projeto dá para essa profundidade. Só avisa, não bloqueia.
+// referência quando o plano de fogo não tem carga/densidade: mediana dos furos já carregados do polígono (kg por metro de coluna e kg por furo)
+const cfRefMem=new WeakMap();
+function cfRef(p){const c=cfRefMem.get(p);if(c&&Date.now()-c.t<3000)return c;
+  const med=a=>{if(a.length<5)return null;a.sort((x,y)=>x-y);return a[a.length>>1];};const pm=[],pk=[];
+  p.holes.forEach(h=>{if(h.status!=='carregado')return;const ke=holeKg(h);if(!(ke>0))return;pk.push(ke);const pf=h.profMed??h.profProj,tp=num(projDe(p,h).tampao??h.tampao)||0;if(pf>tp+0.4)pm.push(ke/(pf-tp));});
+  const r={t:Date.now(),kgM:med(pm),kg:med(pk)};cfRefMem.set(p,r);return r;}
+function cargaEstranha(p,h,ke,prof){if(!(ke>0))return null;const pf=prof!==undefined?prof:(h.profMed??h.profProj);
+  if(pf>0&&ke<=25&&Math.abs(ke-pf)<0.051)return{k:'ks',t:`carga ${fmtKg(ke)} kg igual à profundidade (${fmt(pf,1)} m): digitaram a profundidade no lugar da carga?`};
+  const pr=projDe(p,h);let esp=h.cargaProj!=null?num(h.cargaProj):null,de='do projeto';
+  if(esp==null){const d=diamPol(pr.diam),lin=d&&pr.dens!=null?Math.PI/4*Math.pow(d*0.0254,2)*pr.dens*1000:null;const tp=num(pr.tampao??h.tampao);
+    esp=lin&&pf>0?Math.max(0,(pf-(tp||0))*lin):num(pr.kg);
+    if(esp==null){const r=cfRef(p);de='dos outros furos';esp=r.kgM&&pf>0?Math.max(0,(pf-(tp||0))*r.kgM):r.kg;}}
+  if(esp>=20&&ke<esp*0.2)return{k:'ks',t:`carga ${fmtKg(ke)} kg muito abaixo ${de} (~${fmt(Math.round(esp))} kg${pf>0?' para '+fmt(pf,1)+' m':''}): confira a carga`};
+  return null;}
 function limitesFuro(p,h,kg,tamp,prof){
-  const L=[];if(!h||h.status==='perdido'||h.status==='nao')return L;const pr=projDe(p,h);
+  const L=[];if(!h)return L;
+  if(h.status==='perdido'||h.status==='nao'){const k0=kg!==undefined?kg:holeKg(h);if(k0>0)L.push({k:'pc',t:`está como ${ST[h.status].n.toLowerCase()}, mas tem ${fmt(k0)} kg lançados: foi carregado?`});return L;}
+  const pr=projDe(p,h);
   const ke=kg!==undefined?kg:holeKg(h),kp=kgProj(p,h);
+  {const e=cargaEstranha(p,h,ke,prof);if(e)L.push(e);}
   if(ke>0&&kp!=null&&ke>kp+(num(pr.tolLim)||0)+1e-6)L.push({k:'kg',t:`carga ${fmt(ke)} kg passou da programada do projeto (${fmt(kp)} kg, +${fmt(Math.round((ke-kp)*10)/10)} kg)`});
   const t=tamp!==undefined?tamp:h.tampao;
   if(t!=null&&pr.tampao!=null&&t<pr.tampao-0.05)L.push({k:'tp',t:`tampão ${fmt(t,1)} m menor que o do projeto (${fmt(pr.tampao,1)} m)`});
@@ -1096,9 +1117,9 @@ function desvio(p,h){
 }
 const DV={ok:{n:'Dentro do projeto',c:'#1f9d55'},abaixo:{n:'Abaixo do projeto',c:'#f08c00'},acima:{n:'Acima do projeto',c:'#7048e8'},sem:{n:'Sem carga lançada',c:'#b8c0c8'},semproj:{n:'Sem projeto',c:'#5b6b7a'},fora:{n:'Perdido / não carregar',c:'#d64545'}};
 function conferencia(p){
-  const r={n:{},kgProj:0,kgExec:0,profBaixa:0,tampDif:0,boosterDif:0,densDif:0,densN:0,densSoma:0,lista:[],lim:[],limKg:0,limTp:0,limPb:0};Object.keys(DV).forEach(k=>r.n[k]=0);
+  const r={n:{},kgProj:0,kgExec:0,profBaixa:0,tampDif:0,boosterDif:0,densDif:0,densN:0,densSoma:0,lista:[],lim:[],limKg:0,limTp:0,limPb:0,limKs:0,limPc:0};Object.keys(DV).forEach(k=>r.n[k]=0);
   p.holes.forEach(h=>{const pr=projDe(p,h);const dv=desvio(p,h);r.n[dv.c]++;
-    {const l=limitesFuro(p,h);if(l.length){r.lim.push([h,l]);if(l.some(x=>x.k==='kg'))r.limKg++;if(l.some(x=>x.k==='tp'))r.limTp++;if(l.some(x=>x.k==='pb'))r.limPb++;}}
+    {const l=limitesFuro(p,h);if(l.length){r.lim.push([h,l]);if(l.some(x=>x.k==='kg'))r.limKg++;if(l.some(x=>x.k==='tp'))r.limTp++;if(l.some(x=>x.k==='pb'))r.limPb++;if(l.some(x=>x.k==='ks'))r.limKs++;if(l.some(x=>x.k==='pc'))r.limPc++;}}
     if(h.status!=='perdido'&&h.status!=='nao'){const kp=kgProj(p,h);if(kp!=null)r.kgProj+=kp;}
     r.kgExec+=holeKg(h);
     if(h.profMed!=null&&h.profProj!=null&&h.profMed<h.profProj-pr.tolProf)r.profBaixa++;
@@ -1385,7 +1406,7 @@ function renderPoly(){setTimeout(()=>{try{raioChecar(cur());}catch(e){}},0);
 function refazPoly(){const p=cur();if(p&&tab==='med'&&$('#mdMap')&&!medListaOn&&medRepinta(p))return;renderPoly();}
 const p0=()=>cur();
 function polyMenu(){
-  openSheet(`<h3>Polígono<button class="btn sm" id="mClose">Fechar</button></h3><div class="btns" style="flex-direction:column"><button class="btn pri" id="mWpp">📲 Resumo para o WhatsApp</button><button class="btn" id="mPlE">Gerar planilha de carregamento (modelo Enaex)</button><button class="btn" id="mPlW">📗 Acompanhar planilha (preenche o app sozinho)</button><button class="btn" id="mPlI">Importar planilha preenchida</button><button class="btn" id="mTz">Importar tempos de detonação</button><button class="btn" id="mMed">Atualizar com a medição (Medição Enaex)</button><button class="btn pri" id="mProj">Plano de fogo (diâmetro, malha, produto, carga, tampão)</button><button class="btn" id="mPrint">Relatório completo (imprimir / PDF)</button><button class="btn" id="mCpdf">Croqui em PDF (A4 / A3)</button><button class="btn" id="mLote">Lotes em uso (produto, booster, detonador)</button><button class="btn" id="mEdit">Editar dados (mina, POL, data…)</button><button class="btn" id="mAdd">Adicionar furo extra</button><button class="btn" id="mBg">${p0().bg?'Trocar / reposicionar croqui de fundo':'Colocar croqui de fundo (PDF ou foto)'}</button>${p0().bg?'<button class="btn" id="mBgDel">Remover croqui de fundo</button>':''}<button class="btn" id="mRaio">${S.raioOff?'⚡ Ligar alerta de raio':'⚡ Desligar alerta de raio'}</button><button class="btn" id="mCsv">Exportar furos (CSV / Excel)</button><button class="btn bad" id="mDel">Excluir polígono</button></div>`);
+  openSheet(`<h3>Polígono<button class="btn sm" id="mClose">Fechar</button></h3><div class="btns" style="flex-direction:column"><button class="btn pri" id="mWpp">📲 Resumo para o WhatsApp</button><button class="btn" id="mPlE">Gerar planilha de carregamento (modelo Enaex)</button><button class="btn" id="mPlW">📗 Acompanhar planilha (preenche o app sozinho)</button><button class="btn pri" id="mCfPl">🔎 Conferir com planilha do caminhão</button><button class="btn" id="mPlI">Importar planilha preenchida</button><button class="btn" id="mTz">Importar tempos de detonação</button><button class="btn" id="mMed">Atualizar com a medição (Medição Enaex)</button><button class="btn pri" id="mProj">Plano de fogo (diâmetro, malha, produto, carga, tampão)</button><button class="btn" id="mPrint">Relatório completo (imprimir / PDF)</button><button class="btn" id="mCpdf">Croqui em PDF (A4 / A3)</button><button class="btn" id="mLote">Lotes em uso (produto, booster, detonador)</button><button class="btn" id="mEdit">Editar dados (mina, POL, data…)</button><button class="btn" id="mAdd">Adicionar furo extra</button><button class="btn" id="mBg">${p0().bg?'Trocar / reposicionar croqui de fundo':'Colocar croqui de fundo (PDF ou foto)'}</button>${p0().bg?'<button class="btn" id="mBgDel">Remover croqui de fundo</button>':''}<button class="btn" id="mRaio">${S.raioOff?'⚡ Ligar alerta de raio':'⚡ Desligar alerta de raio'}</button><button class="btn" id="mCsv">Exportar furos (CSV / Excel)</button><button class="btn bad" id="mDel">Excluir polígono</button></div>`);
   const p=cur();
   $('#mClose').onclick=closeSheet;
   $('#mEdit').onclick=()=>{closeSheet();go('editpoly');};
@@ -1396,6 +1417,7 @@ function polyMenu(){
   $('#mMed').onclick=()=>atualizarMedicao(p);
   $('#mPlE').onclick=()=>{closeSheet();exportarPlanilha(p);};
   $('#mPlI').onclick=()=>{closeSheet();importarPlanilha(p);};
+  $('#mCfPl').onclick=()=>{closeSheet();conferirPlanilha(p);};
   $('#mPlW').onclick=()=>{closeSheet();planAcompanhar(p);};
   $('#mAdd').onclick=()=>{closeSheet();addExtra(p);};
   $('#mBg').onclick=()=>{closeSheet();bgMenu(p);};
@@ -1909,7 +1931,7 @@ function meiaLua(h,cx,cy,r){if(corPor!=='caminhao'||h.status==='perdido'||h.stat
   return`<path d="M${cx} ${cy-q}A${q} ${q} 0 0 1 ${cx} ${cy+q}Z" fill="${camCor(cs[1])}" pointer-events="none"/><line x1="${cx}" y1="${cy-q}" x2="${cx}" y2="${cy+q}" stroke="#fff" stroke-width="${r*0.06}" pointer-events="none"/>`;}
 function legendaHTML(p){
   if(corPor==='tempo'){const a=analiseTempo(p);if(!a.com.length)return'<span class="mut">Sem tempos — importe em Temporização</span>';return`<span style="display:inline-flex;align-items:center;gap:6px">${fmt(a.t0)} ms<i style="display:inline-block;width:110px;height:10px;border-radius:5px;background:linear-gradient(90deg,${[0,.25,.5,.75,1].map(k=>corTempo(a.t0+k*(a.t1-a.t0),a.t0,a.t1)).join(',')})"></i>${fmt(a.t1)} ms</span><span><i class="dot" style="background:#b8c0c8"></i>Sem tempo ${a.sem.length}</span><span><i class="dot" style="background:${ST.perdido.c}"></i>✖ Perdido</span><span><i class="dot" style="background:${ST.nao.c}"></i>Não carregado</span>${a.rep.length?`<span>⚠️ ${a.rep.length} tempo(s) repetido(s)</span>`:''}`;}
-  if(corPor==='desvio'){const r=conferencia(p);return Object.entries(DV).map(([k,v])=>`<span><i class="dot" style="background:${v.c}"></i>${v.n} ${r.n[k]}</span>`).join('')+(r.lim.length?`<span style="color:#c92a2a;font-weight:800"><i class="dot" style="background:#fff;border:3px solid #e03131"></i>⛔ Passou do limite ${r.lim.length}</span>`:'');}
+  if(corPor==='desvio'){const r=conferencia(p);return Object.entries(DV).map(([k,v])=>`<span><i class="dot" style="background:${v.c}"></i>${v.n} ${r.n[k]}</span>`).join('')+(r.lim.length?`<span style="color:#c92a2a;font-weight:800"><i class="dot" style="background:#fff;border:3px solid #e03131"></i>⛔ Confira ${r.lim.length}</span>`:'');}
   if(corPor==='area'){const L=areasLista(p);const sem=p.holes.filter(h=>!areaDe(p,h)).length;return L.map(a=>`<span><i class="dot" style="background:${areaCor(p,a.id)}"></i>${esc(a.nome||a.id)} ${p.holes.filter(h=>h.area===a.id).length} · ${esc(planoTxt(p,a.id))}</span>`).join('')+`<span><i class="dot" style="background:#b8c0c8"></i>Plano do polígono ${sem}</span>`;}
   if(corPor==='caminhao'){const cnt={};p.holes.forEach(h=>{const cs=camsDoFuro(h);(cs.length?cs:['']).forEach(k=>{cnt[k]=(cnt[k]||0)+1;});});
     return Object.keys(cnt).sort((a,b)=>(a===''?1:0)-(b===''?1:0)||a.localeCompare(b)).map(k=>`<span><i class="dot" style="background:${camCor(k)}"></i>${k?esc(k):'Sem caminhão'} ${cnt[k]}</span>`).join('')+`<span><i class="dot" style="background:${ST.perdido.c}"></i>✖ Perdido ${p.holes.filter(h=>h.status==='perdido').length}</span><span><i class="dot" style="background:${ST.nao.c}"></i>Não carregado</span>`+ibgLegHTML(p);}
@@ -2765,7 +2787,7 @@ async function pdfTemposFluxo(destino){ // destino: polígono existente (encaixa
 
 /* ===== Alertas de tolerância ===== */
 function alertasFuro(p,h){
-  const pr=projDe(p,h),a=[];if(h.status==='perdido'||h.status==='nao')return a;
+  const pr=projDe(p,h),a=[];if(h.status==='perdido'||h.status==='nao'){limitesFuro(p,h).forEach(x=>a.push('⛔ '+x.t));return a;}
   const lim=limitesFuro(p,h);lim.forEach(x=>a.push('⛔ '+x.t));
   if(h.profMed!=null&&h.profProj!=null&&h.profMed<h.profProj-pr.tolProf)a.push(`profundidade ${fmt(h.profMed,1)} m (projeto ${fmt(h.profProj,1)} m)`);
   const dv=desvio(p,h);if((dv.c==='abaixo'||dv.c==='acima')&&!lim.some(x=>x.k==='kg'))a.push(`carga ${fmt(holeKg(h))} kg: ${dv.t.toLowerCase()}`);
@@ -3422,7 +3444,7 @@ function tabOper(p){
   const lista=operFiltro==='pend'?p.holes.filter(x=>x.status==='pendente'):operFiltro==='meus'?meus:p.holes;
   const linha=h=>{const i=p.holes.indexOf(h);const kgM=kgDoCam(h,meu);const outros=holeKg(h)-kgM;const st=h.status;const tampPad=tampoPadrao(p,h);const lim=limitesFuro(p,h);
     return `<div class="opl ${st}${lim.length?' lim':''}" data-i="${i}"><div class="oplid"><b>${lim.length?'⛔ ':''}${esc(h.id)}</b>${areaDe(p,h)?`<em class="oparea" style="background:${areaCor(p,h.area)}">${esc(areaNome(p,h))}</em>`:''}${ehExtraOp(h)?'<em class="opadd">extra operador</em>':ehExtra(h)?'<em class="opadd">extra</em>':''}${temLeg(h,'ibegel')?`<em class="opibg" title="${esc(ibgTxt(h))}">🧨 IBEGEL${h.ibg?' '+fmt(h.ibg):''}</em>`:''}<span>${st==='pendente'?(h.agua!=='seca'?'💧':''):st==='carregado'?'✔':ST[st].n}${outros>0?' <i>+'+fmt(outros)+' '+esc(camsDoFuro(h).filter(c=>c!==meu).map(camCurto).join('+'))+'</i>':''}</span>${h.profProj!=null||h.obsCroqui?`<small class="opperf">${h.profProj!=null?'perf. '+fmt(h.profProj,1)+' m':''}${h.obsCroqui?' · '+esc(String(h.obsCroqui).replace(/_/g,' ')):''}</small>`:''}${h.med&&(h.profMed!=null||h.aguaM!=null)?`<small class="opperf opmd">📏 medido${h.aguaM?' · 💧 '+fmt(h.aguaM,1)+' m':''}</small>`:''}${h.oper&&st!=='pendente'?`<small class="opperf opnm">👷 ${esc(h.oper)}</small>`:''}</div>
-    <input data-k="kg" class="${lim.some(x=>x.k==='kg')?'lim':''}" inputmode="decimal" enterkeyhint="next" value="${v(kgM||null)}" placeholder="${kgProj(p,h)!=null?fmt(kgProj(p,h)):'kg'}" aria-label="Carga do furo ${esc(h.id)}">
+    <input data-k="kg" class="${lim.some(x=>/^(kg|ks|pc)$/.test(x.k))?'lim':''}" inputmode="decimal" enterkeyhint="next" value="${v(kgM||null)}" placeholder="${kgProj(p,h)!=null?fmt(kgProj(p,h)):'kg'}" aria-label="Carga do furo ${esc(h.id)}">
     <input data-k="pm" class="${lim.some(x=>x.k==='pb')?'lim':''}" inputmode="decimal" enterkeyhint="next" value="${v(h.profMed)}" placeholder="${h.profProj!=null?v(h.profProj):'m'}" aria-label="Profundidade do furo ${esc(h.id)}">
     <input data-k="tp" class="${lim.some(x=>x.k==='tp')?'lim':''}" inputmode="decimal" enterkeyhint="next" value="${v(h.tampao)}" placeholder="${tampPad!=null?v(tampPad):'m'}" aria-label="Tampão do furo ${esc(h.id)}">
     <button class="btn oplm" data-m="${i}" aria-label="Mais opções do furo ${esc(h.id)}">⋯</button>${lim.length?`<div class="oplim">⛔ ${lim.map(x=>esc(x.t)).join(' · ')}</div>`:''}</div>`;};
@@ -3485,7 +3507,7 @@ function operLimVivo(p,row,meu,h){
   const k=g('kg'),t=g('tp'),pm=g('pm');const outros=Math.max(0,holeKg(h)-kgDoCam(h,meu));
   const lim=limitesFuro(Object.assign({},p),Object.assign({},h,{status:h.status==='pendente'?'carregado':h.status}),k>0?k+outros:outros,t!=null?t:(k>0?h.tampao??tampoPadrao(p,h):h.tampao),pm??h.profProj??null);
   row.classList.toggle('lim',lim.length>0);
-  const ik=row.querySelector('[data-k="kg"]'),it=row.querySelector('[data-k="tp"]');if(ik)ik.classList.toggle('lim',lim.some(x=>x.k==='kg'));if(it)it.classList.toggle('lim',lim.some(x=>x.k==='tp'));{const ip=row.querySelector('[data-k="pm"]');if(ip)ip.classList.toggle('lim',lim.some(x=>x.k==='pb'));}
+  const ik=row.querySelector('[data-k="kg"]'),it=row.querySelector('[data-k="tp"]');if(ik)ik.classList.toggle('lim',lim.some(x=>/^(kg|ks|pc)$/.test(x.k)));if(it)it.classList.toggle('lim',lim.some(x=>x.k==='tp'));{const ip=row.querySelector('[data-k="pm"]');if(ip)ip.classList.toggle('lim',lim.some(x=>x.k==='pb'));}
   let m=row.querySelector('.oplim');if(lim.length){if(!m){m=document.createElement('div');m.className='oplim';row.appendChild(m);}m.textContent='⛔ '+lim.map(x=>x.t).join(' · ');}else if(m)m.remove();
   const b=row.querySelector('.oplid b');if(b)b.textContent=(lim.length?'⛔ ':'')+h.id;
   return lim;
@@ -4168,6 +4190,7 @@ function planLerModelo(p,X,wb,forcar){
     info.pols=[...new Set(abas.filter(temFuro).map(n=>tx(cel(wb.Sheets[n],MOD_HDR.pol))).filter(Boolean))];}
   info.opc=abas.map(n=>({n,pol:polDe(n),k:nFur(n)})).filter(o=>o.k);info.abasAuto=minhas.slice();
   if(forcar&&forcar.length){minhas=forcar.filter(n=>abas.includes(n));info.forcar=minhas;}
+  info.cams=minhas.map(camDe).filter(Boolean);info.abasUsadas=minhas.slice();info.polPl=[...new Set(minhas.map(polDe).filter(Boolean))];
   const byIdF=furoMap(p.holes),byId={get:byIdF};const naoAchou=[];
   const work=new Map();// furo -> {nv, decks, caminhao}
   minhas.forEach(n=>{const s=wb.Sheets[n];const cam=camDe(n);const prodH=tx(cel(s,MOD_HDR.expl));const prodApp=prodH?modCasa(PRODUTOS,prodH.split(/\s/)[0]):'';
@@ -4191,7 +4214,8 @@ function planLerModelo(p,X,wb,forcar){
         while(res.length&&!deckTemCarga(res[res.length-1]))res.pop();
         const hc=w.caminhao||((res.find(deckTemCarga)||{}).cam)||cam;const tmp=normCams({caminhao:hc,decks:res});w.decks=tmp.decks;w.caminhao=tmp.caminhao;
         if(w.decks.some(deckTemCarga)&&!w.decks.some(d=>deckTemCarga(d)&&deckCam(w,d)===w.caminhao)){w.caminhao=(w.decks.find(d=>deckTemCarga(d)&&d.cam)||{}).cam||w.caminhao;const t2=normCams({caminhao:w.caminhao,decks:w.decks.map(d=>deckTemCarga(d)?Object.assign({},d,{cam:d.cam||hc}):d)});w.decks=t2.decks;}}
-      else if(cam){const meus=dk.filter(d=>deckTemCarga(d)&&deckCam(w,d)===cam);dk.forEach(d=>{if(deckTemCarga(d))d.cam=deckCam(w,d);});
+      else if(cam){if(!w.caminhao&&!dk.some(d=>d.cam))w.caminhao=cam; // carga lançada sem caminhão: é deste caminhão
+        const meus=dk.filter(d=>deckTemCarga(d)&&deckCam(w,d)===cam);dk.forEach(d=>{if(deckTemCarga(d))d.cam=deckCam(w,d);});
         const novos=kgs.map((kg,j)=>kg?{prod:(meus[j]&&meus[j].prod)||prodApp||(meus[0]&&meus[0].prod)||'',kg,cam}:null).filter(Boolean);
         // troca os decks deste caminhão no mesmo lugar (a ordem dos decks do furo não muda)
         let k=0;const decks=[];dk.forEach(d=>{if(!deckTemCarga(d))return;if(d.cam===cam){if(k<novos.length)decks.push(novos[k++]);}else decks.push(d);});
@@ -4272,6 +4296,70 @@ async function importarPlanilha(p){
     if(mud.length||nDs)$('#ipOk').onclick=()=>{if(mud.length)planAplicar(p,mud);densAplicar(p,lido.dens);closeSheet();corPor='caminhao';if(mud.length)tab='mapa';renderPoly();toast(`${mud.length} furo(s)${nDs?' e '+nDs+' amostra(s) de densidade':''} atualizados pela planilha`);};
     };mostra(lido);
   }catch(e){busy();toast(e.message||'Não consegui ler a planilha');}
+}
+
+/* ----- Conferir com a planilha do caminhão: mostra só os furos diferentes, um toque corrige ----- */
+// Compara a carga (kg) de cada furo do app com a da planilha (abas CARREG do modelo Enaex, ex.: PC_US-VGR_V12_Repump_1148.xlsx).
+// Furos AD da planilha ficam de fora. Só muda o furo quando a pessoa toca em "Usar planilha".
+const cfPlKg=d=>(d||[]).reduce((s,x)=>s+(num(x.kg)||0),0);
+const camNorm=c=>String(c||'').toUpperCase().replace(/[^A-Z0-9]/g,'').replace(/^UMB/,'');
+function cfPlComparar(p,lido){
+  const {info,linhas}=lido;const na=(lido.naoAchou||[]).map(String);const ehAD=id=>/^AD/i.test(String(id).trim());
+  const cams=(info.cams||[]).map(camNorm);const vistos=new Set(linhas.map(l=>l.h));const G={sem:[],perd:[],dif:[],semPl:[],soPl:[],soApp:[]};
+  linhas.forEach(({h,nv})=>{if(!nv.decks)return;const ka=holeKg(h),kp=cfPlKg(nv.decks);const fora=h.status==='perdido'||h.status==='nao';
+    const m={h,ka,kp,nv:{decks:nv.decks}};if('caminhao' in nv)m.nv.caminhao=nv.caminhao;if(kp>0&&h.status!=='carregado')m.nv.status='carregado';
+    if(kp>0&&fora)G.perd.push(m);
+    else if(kp>0&&!(ka>0))G.sem.push(m);
+    else if(kp>0&&Math.abs(kp-ka)>=0.5)G.dif.push(m);
+    else if(!(kp>0)&&ka>0)G.semPl.push(m);
+    else if(kp>0&&h.status!=='carregado')G.sem.push(m);});
+  G.dif.sort((a,b)=>Math.abs(b.kp-b.ka)-Math.abs(a.kp-a.ka));
+  G.soPl=na.filter(id=>!ehAD(id));
+  G.ad=na.filter(ehAD);
+  p.holes.forEach(h=>{if(vistos.has(h)||!(holeKg(h)>0))return;const cs=camsDoFuro(h).map(camNorm);if(cams.length&&cs.length&&!cs.some(c=>cams.includes(c)))return;G.soApp.push(h);});
+  G.aplicaveis=[...G.sem,...G.perd,...G.dif];
+  return G;}
+async function conferirPlanilha(p){
+  const file=await pickFile('.xlsx,.xlsm,.xls');if(!file)return;
+  let X,wb,lido;
+  try{busy('Lendo planilha…');X=await loadXlsx();wb=X.read(await readBuf(file),{type:'array',cellDates:true});busy();
+    if(!MOD_ABAS.some(n=>wb.Sheets[n]))throw new Error('Esta planilha não tem as abas CARREG.1/2/3 da planilha de carregamento');
+    lido=planLer(p,X,wb);}
+  catch(e){busy();toast(e.message||'Não consegui ler a planilha');return;}
+  const feitos=new Set();
+  const mostra=()=>{const G=cfPlComparar(p,lido);const info=lido.info;
+    const outroPol=info.poly_id&&info.poly_id!==p.id;const opc=info.opc||[];const sel=(info.abasUsadas||[]).join('|');
+    const kgTxt=v=>v>0?fmtKg(v)+' kg':'sem carga';
+    const linha=(m,i,tipo)=>{const st=ST[m.h.status];
+      return `<tr><td><b class="cfpF" data-i="${p.holes.indexOf(m.h)}" style="text-decoration:underline">${esc(m.h.id)}</b>${tipo!=='dif'?`<br><small style="color:${st.c}">${esc(st.n)}</small>`:''}</td><td class="n">${kgTxt(m.ka)}</td><td class="n"><b>${kgTxt(m.kp)}</b></td><td>${feitos.has(m.h)?'✔':`<button class="btn sm pri" data-cfu="${i}">${tipo==='perd'&&Math.abs(m.kp-m.ka)<0.5?'Carregado':'Usar '+fmtKg(m.kp)}</button>`}</td></tr>`;};
+    const ap=G.aplicaveis;const nAp=ap.filter(m=>!feitos.has(m.h)).length;
+    const bloco=(tit,lista,tipo,cor)=>lista.length?`<h4 style="margin:14px 0 4px;color:${cor||'inherit'}">${tit} (${lista.length})</h4><div style="overflow:auto;border:1px solid var(--line);border-radius:10px"><table><thead><tr><th>Furo</th><th class="n">App</th><th class="n">Planilha</th><th></th></tr></thead><tbody>${lista.map(m=>linha(m,ap.indexOf(m),tipo)).join('')}</tbody></table></div>`:'';
+    const infoLista=(tit,ids)=>ids.length?`<p style="margin:10px 0 0"><b>${tit} (${ids.length}):</b> ${ids.map(esc).join(', ')}</p>`:'';
+    const tot=ap.length+G.semPl.length+G.soPl.length+G.soApp.length;
+    const selHtml=opc.length>1||outroPol?`<label>Aba da planilha</label><select id="cfpAba">${opc.map(o=>`<option value="${esc(o.n)}" ${sel===o.n?'selected':''}>${esc(o.n)}${o.pol?' · POL '+esc(o.pol):''} · ${o.k} furos</option>`).join('')}${opc.length>1?`<option value="${esc(opc.map(o=>o.n).join('|'))}" ${sel===opc.map(o=>o.n).join('|')?'selected':''}>Todas as abas</option>`:''}</select>`:'';
+    openSheet(`<h3>🔎 Conferir com planilha<button class="btn sm" id="cfpX">Fechar</button></h3>
+      <p class="mut" style="margin:0 0 6px">${esc(file.name)} · ${(info.polPl||[]).length?'POL '+esc(info.polPl.join(', ')):''}${(info.cams||[]).length?' · '+esc([...new Set(info.cams)].join(', ')):''}${G.ad.length?' · '+G.ad.length+' furo(s) AD fora da conferência':''}</p>
+      ${outroPol?`<div class="hint">⚠️ A planilha é do <b>POL ${esc((info.polPl||[]).join(', ')||info.pol)}</b> e você está no POL ${esc(p.pol)}. Confira se é o polígono certo.</div>`:''}
+      ${selHtml}
+      ${!tot?`<p style="font-size:17px;margin-top:12px">✅ <b>Tudo igual:</b> a carga de todos os furos bate com a planilha.</p>`:`<p style="margin:8px 0">${tot} furo(s) diferentes. Toque em <b>Usar</b> para lançar a carga da planilha no furo (o valor antigo fica no histórico e dá para desfazer).</p>`}
+      ${nAp>1?`<div class="btns"><button class="btn pri" id="cfpTodos">✔ Usar a planilha nos ${nAp} furos</button></div>`:''}
+      ${bloco('Carregados na planilha, sem carga no app',G.sem,'sem')}
+      ${bloco('Perdido no app, carregado na planilha',G.perd,'perd','var(--bad)')}
+      ${bloco('Carga diferente',G.dif,'dif')}
+      ${G.semPl.length?`<p style="margin:10px 0 0"><b>Com carga no app, sem carga na planilha (${G.semPl.length}):</b> ${G.semPl.map(m=>esc(m.h.id)+' ('+fmt(m.ka)+' kg)').join(', ')}</p>`:''}
+      ${infoLista('Só na planilha (não existem no app)',G.soPl)}
+      ${G.soApp.length?`<p style="margin:10px 0 0"><b>Só no app, com carga (${G.soApp.length}):</b> ${G.soApp.map(h=>esc(h.id)+' ('+fmt(holeKg(h))+' kg)').join(', ')}</p>`:''}
+      ${G.semPl.length||G.soPl.length||G.soApp.length?'<p class="mut">Esses últimos o app só mostra: confira no furo.</p>':''}`);
+    $('#cfpX').onclick=()=>{closeSheet();renderPoly();};
+    if($('#cfpAba'))$('#cfpAba').onchange=e=>{try{lido=planLer(p,X,wb,e.target.value.split('|'));mostra();}catch(er){toast(er.message);}};
+    const usa=ms=>{ms=ms.filter(m=>!feitos.has(m.h));if(!ms.length)return;planAplicar(p,ms.map(m=>({h:m.h,nv:m.nv})),'conferência com planilha');ms.forEach(m=>feitos.add(m.h));
+      toast(ms.length===1?`Furo ${ms[0].h.id}: ${fmtKg(ms[0].kp)} kg da planilha`:`${ms.length} furo(s) com a carga da planilha`);
+      const y=$('#sheet .panel')?$('#sheet .panel').scrollTop:0;mostra();if($('#sheet .panel'))$('#sheet .panel').scrollTop=y;};
+    document.querySelectorAll('[data-cfu]').forEach(b=>b.onclick=()=>usa([ap[+b.dataset.cfu]]));
+    if($('#cfpTodos'))$('#cfpTodos').onclick=()=>usa(ap);
+    document.querySelectorAll('.cfpF').forEach(b=>b.onclick=()=>{closeSheet();renderPoly();editHole(+b.dataset.i);});
+  };
+  mostra();
 }
 
 /* ----- Acompanhar a planilha (automático): o app relê o .xlsx sempre que ele é salvo ----- */
@@ -4361,13 +4449,13 @@ function tabConf(p){
   if(!temKgProj(p)){
     $('#tabBox').innerHTML=`${planoTxt(p)?`<div class="hint" style="margin:0 0 10px"><b>Plano de fogo:</b> ${esc(planoTxt(p))}</div>`:''}<div class="card empty">Ainda não há carga de projeto para este polígono.<br><br><button class="btn pri" id="cfNew">Informar plano de fogo</button></div>${pr.afast!=null&&pr.espac!=null?`<div class="card"><h2>🧮 Contas do desmonte</h2>${contasHtml(p)}</div>`:''}`;$('#cfNew').onclick=()=>editProjeto(p);return;}
   const r=conferencia(p);const lanc=r.n.ok+r.n.abaixo+r.n.acima;const dif=r.kgProj?(r.kgExec-r.kgProj)/r.kgProj*100:null;
-  let h=`<div class="hint" style="margin:0 0 10px"><b>Plano de fogo:</b> ${esc(planoTxt(p))||'—'}</div><div class="kpis"><div class="kpi"><b>${lanc?fmt(r.n.ok/lanc*100,0)+'%':'–'}</b><span>furos dentro da tolerância (±${fmt(pr.tolKg,0)}%)</span></div><div class="kpi"><b>${r.n.abaixo}</b><span>abaixo do projeto</span></div><div class="kpi"><b>${r.n.acima}</b><span>acima do projeto</span></div><div class="kpi"><b style="color:${r.lim.length?'var(--bad)':'inherit'}">${r.lim.length}</b><span>⛔ passaram do limite (carga programada / tampão / metragem baixa)</span></div><div class="kpi"><b>${r.n.sem}</b><span>sem carga lançada</span></div></div>
+  let h=`<div class="hint" style="margin:0 0 10px"><b>Plano de fogo:</b> ${esc(planoTxt(p))||'—'}</div><div class="kpis"><div class="kpi"><b>${lanc?fmt(r.n.ok/lanc*100,0)+'%':'–'}</b><span>furos dentro da tolerância (±${fmt(pr.tolKg,0)}%)</span></div><div class="kpi"><b>${r.n.abaixo}</b><span>abaixo do projeto</span></div><div class="kpi"><b>${r.n.acima}</b><span>acima do projeto</span></div><div class="kpi"><b style="color:${r.lim.length?'var(--bad)':'inherit'}">${r.lim.length}</b><span>⛔ para conferir (carga programada / tampão / metragem baixa / carga estranha / perdido com carga)</span></div><div class="kpi"><b>${r.n.sem}</b><span>sem carga lançada</span></div></div>
   <div class="card" style="margin-top:12px"><h2>Carga total</h2><table><tbody><tr><td>Projeto (furos a carregar)</td><td class="n">${fmt(r.kgProj)} kg</td></tr><tr><td>Executado (lançado)</td><td class="n"><b>${fmt(r.kgExec)} kg</b></td></tr><tr><td>Diferença</td><td class="n">${dif==null?'–':(dif>=0?'+':'')+fmt(dif,1)+'%'}</td></tr></tbody></table>
   <p class="mut">A diferença total só fecha quando todos os furos estiverem lançados.</p></div>
   <div class="card"><h2>🧮 Contas do desmonte</h2>${contasHtml(p)}</div>
   ${temAreas(p)?areasLista(p).filter(a=>p.holes.some(h=>h.area===a.id)).map(a=>`<div class="card" style="border-left:8px solid ${areaCor(p,a.id)}"><h2>🧮 ${esc(a.nome||a.id)}</h2><p class="mut" style="margin:0 0 6px">${esc(planoTxt(p,a.id))}</p>${contasHtml({...p,holes:p.holes.filter(h=>h.area===a.id)},projDe(p,a.id),true)}</div>`).join(''):''}
   <div class="card"><h2>Outros pontos</h2><table><tbody><tr><td>Profundidade abaixo do projeto (> ${fmt(pr.tolProf,1)} m)</td><td class="n">${r.profBaixa}</td></tr>${pr.tampao!=null?`<tr><td>Tampão diferente do projeto (> 0,5 m)</td><td class="n">${r.tampDif}</td></tr>`:''}${pr.booster!=null?`<tr><td>Booster diferente do projeto</td><td class="n">${r.boosterDif}</td></tr>`:''}${(()=>{const l=amostras(p);if(!l.length)return'';const m=mediaDens(l);const fora=pr.dens!=null?l.filter(a=>leituras(a).some(v=>Math.abs(v-pr.dens)>0.05)).length:null;return `<tr><td>Amostras de densidade (${l.length}) · média</td><td class="n">${fmt(m,2)} g/cm³</td></tr>${fora!=null?`<tr><td>Amostras diferentes do plano (> 0,05 g/cm³)</td><td class="n">${fora}</td></tr>`:''}`;})()}<tr><td>Perdidos / não carregar</td><td class="n">${r.n.fora}</td></tr></tbody></table></div>`;
-  if(r.lim.length)h+=`<div class="card" style="padding:4px 8px;overflow:auto;border:2px solid var(--bad)"><h2 style="margin:10px 6px;color:var(--bad)">⛔ Passaram do limite do projeto / metragem baixa</h2><table><thead><tr><th>Furo</th><th>Área</th><th>O que passou</th><th>Cam.</th></tr></thead><tbody>${r.lim.map(([x,l])=>`<tr class="click" data-i="${p.holes.indexOf(x)}"><td><b>${esc(x.id)}</b></td><td>${esc(areaNome(p,x)||'—')}</td><td style="color:var(--bad);font-weight:700">${l.map(y=>esc(y.t)).join('<br>')}</td><td>${esc(camsTxt(x))}</td></tr>`).join('')}</tbody></table></div>`;
+  if(r.lim.length)h+=`<div class="card" style="padding:4px 8px;overflow:auto;border:2px solid var(--bad)"><h2 style="margin:10px 6px;color:var(--bad)">⛔ Passaram do limite / metragem baixa / carga estranha / perdido com carga</h2><table><thead><tr><th>Furo</th><th>Área</th><th>O que passou</th><th>Cam.</th></tr></thead><tbody>${r.lim.map(([x,l])=>`<tr class="click" data-i="${p.holes.indexOf(x)}"><td><b>${esc(x.id)}</b></td><td>${esc(areaNome(p,x)||'—')}</td><td style="color:var(--bad);font-weight:700">${l.map(y=>esc(y.t)).join('<br>')}</td><td>${esc(camsTxt(x))}</td></tr>`).join('')}</tbody></table></div>`;
   if(r.lista.length)h+=`<div class="card" style="padding:4px 8px;overflow:auto"><h2 style="margin:10px 6px">Furos fora da tolerância</h2><table><thead><tr><th>Furo</th><th class="n">Projeto</th><th class="n">Exec.</th><th class="n">Desvio</th><th>Cam.</th></tr></thead><tbody>${r.lista.sort((a,b)=>Math.abs(b[1].d)-Math.abs(a[1].d)).map(([x,dv])=>`<tr class="click" data-i="${p.holes.indexOf(x)}"><td><b>${esc(x.id)}</b></td><td class="n">${fmt(kgProj(p,x))}</td><td class="n">${fmt(holeKg(x))}</td><td class="n" style="color:${DV[dv.c].c};font-weight:700">${dv.d>0?'+':''}${fmt(dv.d,0)}%</td><td>${esc(camsTxt(x))}</td></tr>`).join('')}</tbody></table></div>`;
   h+=`<div class="btns"><button class="btn" id="cfEd">Editar projeto</button><button class="btn" id="cfMap">Ver no mapa</button></div>`;
   $('#tabBox').innerHTML=h;
@@ -4516,6 +4604,9 @@ function relatorio(p,modo){
     if(cf.profBaixa)L.push(`• Profundidade abaixo do projeto: ${cf.profBaixa} furo(s)`);
     if(cf.limKg)L.push(`• ⛔ Passaram da carga programada: ${cf.limKg} furo(s) (${cf.lim.filter(x=>x[1].some(y=>y.k==='kg')).slice(0,12).map(x=>x[0].id).join(', ')})`);
     if(cf.limTp)L.push(`• ⛔ Tampão menor que o projeto: ${cf.limTp} furo(s)`);}
+  {const ks=[],pc=[];p.holes.forEach(h=>{const l=limitesFuro(p,h);if(l.some(x=>x.k==='ks'))ks.push(h);if(l.some(x=>x.k==='pc'))pc.push(h);});
+    if(ks.length)L.push(`• ⛔ Carga estranha (confira): ${ks.length} furo(s) (${ks.slice(0,12).map(h=>h.id+' '+fmt(holeKg(h))+' kg').join(', ')})`);
+    if(pc.length)L.push(`• ⛔ Perdido com carga lançada: ${pc.length} furo(s) (${pc.slice(0,12).map(h=>h.id+' '+fmt(holeKg(h))+' kg').join(', ')})`);}
   {const pb=p.holes.filter(h=>profBaixa(p,h));if(pb.length){const m=Object.values(p.areas||{}).some(a=>a&&num(a.cota)>0)?null:profMinFuro(p);L.push(`• ⛔ Metragem baixa${m?' (menos que '+fmt(m.v,1)+' m)':''}: ${pb.length} furo(s) (${pb.slice(0,15).map(h=>h.id+' '+fmt(h.profMed??h.profProj,1)+' m').join(', ')}${pb.length>15?'…':''})`);}}
   {const c=contasDesmonte(p);if(c.area!=null&&(c.proj.vol!=null||c.exec.vol!=null)){const pe=(a,b,u,d)=>`projeto ${a!=null?fmt(a,d)+' '+u:'–'} | executado ${b!=null?fmt(b,d)+' '+u:'–'}`;L.push('');L.push('🧮 *Contas do desmonte*');
     L.push(`• Volume: ${pe(c.proj.vol,c.exec.vol,'m³',0)}`);if(pj.densRocha!=null)L.push(`• Massa: ${pe(c.proj.t,c.exec.t,'t',0)}`);
