@@ -953,7 +953,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-04.1';
+const APP_VER='2026-12-04.2';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -1394,11 +1394,11 @@ function renderPoly(){setTimeout(()=>{try{raioChecar(cur());}catch(e){}},0);
   const rpK=p.id+'|'+tab,rpY=rpK===rpUlt?scrollY:null;rpUlt=rpK;if(rpY!=null){const a=$('#app');if(a)a.style.minHeight=a.offsetHeight+'px';}
   $('#ttl').textContent=`POL ${p.pol} · ${p.mina}`;if(tab!=='mapa'&&gpsOn)gpsStop();
   const h=$('#hdrBtn');h.style.display='';h.textContent='⋯';h.onclick=polyMenu;
-  const tabs=[['mapa','Mapa'],['oper','👷 Operador'],['med','📏 Medição'],['lista','Lista'],['conf','Projeto x Exec.'],['tempo','Temporização'],['resumo','Caminhões e consumo'],['liber','Liberação'],['pos','Pós-fogo'],['relatorio','Relatório']];
+  const tabs=[['mapa','Mapa'],['oper','👷 Operador'],['med','📏 Medição'],['cart','🧨 Cartuchos'],['lista','Lista'],['conf','Projeto x Exec.'],['tempo','Temporização'],['resumo','Caminhões e consumo'],['liber','Liberação'],['pos','Pós-fogo'],['relatorio','Relatório']];
   let html=`${tab==='oper'||tab==='med'?'':artBancada(p)}<div class="tabs">${tabs.map(t=>`<button data-t="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><div id="planWBox"></div><div id="envBar"></div><div id="tabBox"></div>`;
   $('#app').innerHTML=html;planWBarra();
   document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderPoly();});
-  ({mapa:tabMapa,oper:tabOper,med:tabMed,lista:tabLista,conf:tabConf,tempo:tabTempo,resumo:tabResumo,liber:tabLiber,pos:tabPos,relatorio:tabRelatorio})[tab](p);
+  ({mapa:tabMapa,oper:tabOper,med:tabMed,cart:tabCart,lista:tabLista,conf:tabConf,tempo:tabTempo,resumo:tabResumo,liber:tabLiber,pos:tabPos,relatorio:tabRelatorio})[tab](p);
   if(rpY!=null){$('#app').style.minHeight='';if(Math.abs(scrollY-rpY)>1)scrollTo(0,rpY);}
   pendAtualiza();
 }
@@ -2498,8 +2498,47 @@ function resumoWpp(p){
 /* ===== Caminhões (NF x lançado) e acessórios ===== */
 function camDif(p,c,kl){const d=(p.cams||{})[c]||{};const kn=num(d.kgNF);if(kn==null)return null;const sai=kn-(num(d.kgRet)||0);if(sai<=0)return null;const dif=kl-sai,pc=dif/sai*100,tol=projDe(p).tolCam;
   return{dif,pc,ok:Math.abs(pc)<=tol,txt:`${dif>=0?'+':''}${fmt(dif)} kg (${pc>=0?'+':''}${fmt(pc,1)}%)`};}
-function acessRows(p,r){const A=p.acess||{};const it=[['Booster',r.booster],['Brinel',r.brinel],...DETS.map(t=>[t,r.det[t]||0])];
+function acessRows(p,r){const A=p.acess||{};const it=[['Booster',r.booster],['Brinel',r.brinel],...DETS.map(t=>[t,r.det[t]||0]),['Ibegel',ibgApl(p)]];
   return it.filter(([n,apl])=>apl||A[n]).map(([n,apl])=>{const a=A[n]||{};const ret=num(a.ret),dev=num(a.dev);return{n,apl,ret,dev,saldo:ret==null?null:ret-apl-(dev||0)};});}
+
+/* ===== aba 🧨 Cartuchos: consumo de Ibegel (furos marcados na Medição; retirado/devolvido em p.acess.Ibegel; kg por cartucho em p.proj.ibgKg) ===== */
+const ibgFuros=p=>p.holes.filter(h=>temLeg(h,'ibegel'));
+const ibgApl=p=>ibgFuros(p).reduce((t,h)=>t+(num(h.ibg)||0),0);
+function ibgConsumo(p){const A=(p.acess||{}).Ibegel||{},apl=ibgApl(p),ret=num(A.ret),dev=num(A.dev),kgc=num((p.proj||{}).ibgKg);
+  return{fs:ibgFuros(p),apl,ret,dev,kgc,kg:kgc?apl*kgc:null,saldo:ret==null?null:ret-apl-(dev||0),semQtd:ibgFuros(p).filter(h=>!num(h.ibg)).length};}
+function ibgTextoWpp(p){const c=ibgConsumo(p);const L=[`🧨 *Consumo de cartuchos (Ibegel) – POL ${p.pol}*`,`Data: ${brDate(p.data)}${p.mina?' | Mina: '+p.mina:''}`,'',
+  `• Furos com Ibegel: ${c.fs.length}`,`• Cartuchos aplicados: ${fmt(c.apl)}${c.kg!=null?` (${fmt(c.kg,1)} kg)`:''}`];
+  if(c.ret!=null)L.push(`• Retirados: ${fmt(c.ret)} | Devolvidos: ${fmt(c.dev||0)} | Saldo: ${fmt(c.saldo)}${c.saldo===0?' ✔':' ⚠️'}`);
+  if(c.fs.length){L.push('','*Por furo:*');c.fs.forEach(h=>L.push(`• ${h.id}: ${num(h.ibg)?fmt(h.ibg)+' cart.':'sem qtd.'}`));}
+  return L.join('\n');}
+function ibgGrava(p,h,q,liga){pushUndo(p,[h],'cartuchos '+h.id);if(liga&&!temLeg(h,'ibegel'))h.cond=[...(h.cond||[]),'ibegel'];
+  if(!liga)h.cond=(h.cond||[]).filter(x=>x!=='ibegel');h.ibg=liga?q:null;
+  histAdd(h,liga?'Ibegel: '+(q?fmt(q)+' cartuchos':'sem quantidade'):'Ibegel retirado');h.ts=Date.now();if(meuNome())h.por=meuNome();markF(p.id,h.id);save();}
+function tabCart(p){const c=ibgConsumo(p);const v=x=>x==null?'':String(x).replace('.',',');const sal=c.saldo;
+  $('#tabBox').innerHTML=`<div class="kpis"><div class="kpi"><b>${c.fs.length}</b><span>furos com Ibegel</span></div><div class="kpi"><b>${fmt(c.apl)}</b><span>cartuchos aplicados${c.semQtd?` · ${c.semQtd} sem qtd.`:''}</span></div>
+  <div class="kpi"><b>${c.kg!=null?fmt(c.kg,1):'–'}</b><span>kg de Ibegel${c.kgc?' ('+fmt(c.kgc,3)+' kg/cart.)':''}</span></div><div class="kpi" style="${sal!=null&&sal!==0?'outline:3px solid #e03131':''}"><b>${sal==null?'–':fmt(sal)}</b><span>saldo do paiol</span></div></div>
+  <div class="card" style="margin-top:12px"><h2>🧨 Retirada e devolução</h2><div class="mdin">
+   <label>Retirados (cart.)<input id="cgR" inputmode="numeric" value="${v(c.ret)}" placeholder="0"></label>
+   <label>Devolvidos (cart.)<input id="cgD" inputmode="numeric" value="${v(c.dev)}" placeholder="0"></label>
+   <label>kg por cartucho<input id="cgK" inputmode="decimal" value="${v(c.kgc)}" placeholder="opcional"></label></div>
+   <p class="mut">Aplicado = soma dos cartuchos lançados nos furos abaixo.</p></div>
+  <div class="card" style="margin-top:12px"><h2>Furos com Ibegel</h2>
+   <div class="row" style="display:flex;gap:8px;margin-bottom:10px"><input id="cgF" placeholder="Furo nº" enterkeyhint="go" style="flex:1"><button class="btn pri" id="cgAdd">+ Marcar furo</button></div>
+   ${c.fs.length?`<table><thead><tr><th>Furo</th><th>Cartuchos</th><th></th></tr></thead><tbody>${c.fs.map(h=>`<tr><td><b>${esc(h.id)}</b>${h.profMed!=null?` <small class="mut">${fmt(h.profMed,1)} m</small>`:''}</td><td><input data-cq="${esc(h.id)}" inputmode="numeric" enterkeyhint="next" value="${v(h.ibg)}" placeholder="qtd." style="width:90px"></td><td class="n"><button class="btn sm" data-cx="${esc(h.id)}" aria-label="Tirar Ibegel do furo ${esc(h.id)}">✖</button></td></tr>`).join('')}</tbody><tfoot><tr><td><b>Total</b></td><td><b>${fmt(c.apl)}</b></td><td></td></tr></tfoot></table>`:'<p class="mut">Nenhum furo com Ibegel. Marque aqui pelo número ou na aba 📏 Medição (botão 🧨 Ibegel).</p>'}</div>
+  <button class="btn ok opgo" id="cgW" style="margin-top:12px">📋 Copiar consumo para o WhatsApp</button>`;
+  const acG=(k,val)=>{p.acess=p.acess||{};p.acess.Ibegel=Object.assign({},p.acess.Ibegel||{},{[k]:val});markP(p.id);save();tabCart(p);};
+  $('#cgR').onchange=e=>acG('ret',num(e.target.value));$('#cgD').onchange=e=>acG('dev',num(e.target.value));
+  $('#cgK').onchange=e=>{p.proj=Object.assign({},p.proj||{},{ibgKg:num(e.target.value)});markP(p.id);save();tabCart(p);};
+  const add=()=>{const q=$('#cgF').value;const r=operAchar(p,q);const h=r.length&&r[0].n===0?r[0].h:r.length===1?r[0].h:null;if(!h){toast(q?'Furo '+q+' não encontrado':'Digite o número do furo');return;}
+    if(temLeg(h,'ibegel')){toast('Furo '+h.id+' já está com Ibegel');}else{ibgGrava(p,h,null,true);toast('Furo '+h.id+' marcado com Ibegel');}
+    tabCart(p);setTimeout(()=>{const e=document.querySelector(`[data-cq="${CSS.escape(h.id)}"]`);if(e)e.focus();},50);};
+  $('#cgAdd').onclick=add;$('#cgF').onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();add();}};
+  document.querySelectorAll('[data-cq]').forEach(inp=>{inp.onchange=()=>{const h=p.holes.find(x=>String(x.id)===inp.dataset.cq);if(!h)return;const q=num(inp.value);if(q===(num(h.ibg)??null))return;ibgGrava(p,h,q,true);
+      const c2=ibgConsumo(p);const t=$('#tabBox tfoot b:last-child');document.querySelectorAll('#tabBox tfoot td b')[1].textContent=fmt(c2.apl);document.querySelectorAll('#tabBox .kpi b')[1].textContent=fmt(c2.apl);};
+    inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();inp.blur();const all=[...document.querySelectorAll('[data-cq]')];const n=all[all.indexOf(inp)+1];if(n)n.focus();else tabCart(p);}};});
+  document.querySelectorAll('[data-cx]').forEach(b=>b.onclick=()=>{const h=p.holes.find(x=>String(x.id)===b.dataset.cx);if(!h)return;ibgGrava(p,h,null,false);toast('Ibegel tirado do furo '+h.id);tabCart(p);});
+  $('#cgW').onclick=async()=>{const t=ibgTextoWpp(p);try{await navigator.clipboard.writeText(t);toast('Copiado. Cole no WhatsApp');}catch(e){openSheet(`<h3>Consumo de cartuchos<button class="btn sm" onclick="closeSheet()">Fechar</button></h3><textarea style="width:100%;min-height:50vh">${esc(t)}</textarea>`);}};
+}
 
 /* ===== Painel geral (todos os polígonos) ===== */
 let painelPer='7',painelMina='';
