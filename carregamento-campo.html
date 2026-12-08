@@ -298,6 +298,137 @@ header h1 .logo svg{width:24px;height:24px}
 .envbar.off{background:rgba(224,49,49,.16);border-color:#e03131;color:#ffd6d6}.envbar.sem{background:rgba(255,255,255,.05);border-color:#5c6b7a;color:var(--ink)}
 .envbar b.n{font-size:20px;color:#ffa94d}.envbar.off b.n{color:#ff8787}.envbar .btn{margin-left:auto;flex:0 0 auto}
 .envbox{background:rgba(255,140,30,.12);border:2px solid #f08c00;color:#ffe3b8;border-radius:12px;padding:10px 12px;margin:8px 0}.envbox.off{background:rgba(224,49,49,.14);border-color:#e03131;color:#ffd6d6}.envbox.ok{background:rgba(31,157,85,.14);border-color:#1f9d55;color:#c3fae8}
+/* ===== temas de cores (S.ui.tema, por aparelho). Só muda o visual: cor do caminhão, status do furo, avisos ⛔, perdido e Ibegel não mudam ===== */
+.temas{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+.tmop{display:flex;flex-direction:column;justify-content:flex-start;border:2px solid var(--line);border-radius:14px;padding:8px;background:transparent;color:inherit;text-align:left;cursor:pointer;font:inherit}
+.tmop.on{border-color:var(--ac,#ff8a1f);box-shadow:0 0 0 3px rgba(var(--A,255,138,31),.35)}
+.tmop b{display:block;font-size:15px;margin-top:6px}.tmop small{display:block;font-size:12px;color:var(--mut);line-height:1.25}
+.tmop .tmv{display:flex;flex-direction:column;gap:4px;border-radius:10px;padding:6px;height:78px;overflow:hidden}
+.tmop .tmv i{display:block;border-radius:6px;height:12px}.tmop .tmv i.t{height:16px}
+.tmop .tmv span{display:flex;gap:4px}.tmop .tmv span em{width:14px;height:14px;border-radius:50%;display:inline-block}
+/* --- azul e alto contraste: troca o laranja de destaque --- */
+html[data-tema=azul]{--fogo:linear-gradient(135deg,#4dabf7 0%,#1c7ed6 50%,#1864ab 100%);--A:51,154,240;--ac:#339af0;--ac2:#a5d8ff}
+html[data-tema=contraste]{--fogo:#ffd43b;--A:255,212,59;--ac:#ffd43b;--ac2:#ffe066}
+html[data-tema=azul] body{background:radial-gradient(900px 500px at 110% -10%,rgba(51,154,240,.18),transparent 60%),radial-gradient(700px 500px at -20% 30%,rgba(32,201,151,.08),transparent 60%),#06101c;background-attachment:fixed}
+html[data-tema=azul] header,html[data-tema=contraste] header{box-shadow:0 2px 0 0 var(--ac),0 10px 30px rgba(0,0,0,.45)}
+html[data-tema=azul] header h1 .tt small,html[data-tema=contraste] header h1 .tt small{color:var(--ac2)}
+html[data-tema=azul] header h1 .logo,html[data-tema=contraste] header h1 .logo{box-shadow:0 4px 14px rgba(var(--A),.5)}
+html[data-tema=azul] .seg button.on,html[data-tema=contraste] .seg button.on{background:rgba(var(--A),.2);color:var(--ac2);box-shadow:inset 0 0 0 1px rgba(var(--A),.6)}
+html[data-tema=azul] .tabs button.on{background:var(--fogo);box-shadow:0 0 18px rgba(var(--A),.45)}
+html[data-tema=azul] .kpi,html[data-tema=contraste] .kpi{background:linear-gradient(160deg,rgba(var(--A),.16),rgba(var(--A),.04));border-color:rgba(var(--A),.3)}
+html[data-tema=azul] .kpi b,html[data-tema=contraste] .kpi b{color:var(--ac2);text-shadow:0 0 10px rgba(var(--A),.4)}
+html[data-tema=azul] .chk input{accent-color:var(--ac)}
+html[data-tema=azul] .panel,html[data-tema=contraste] .panel{border-top-color:rgba(var(--A),.55)}
+html[data-tema=azul] .bar i,html[data-tema=contraste] .bar i{background:var(--ac);box-shadow:0 0 10px rgba(var(--A),.6)}
+html[data-tema=azul] #toast,html[data-tema=contraste] #toast{border-color:rgba(var(--A),.5)}
+html[data-tema=azul] .hist{border-left-color:rgba(var(--A),.5)}
+html[data-tema=azul] a,html[data-tema=contraste] a{color:var(--ac2)}
+html[data-tema=azul] .ring,html[data-tema=contraste] .ring{background:conic-gradient(var(--ac) calc(var(--p)*1%),rgba(255,255,255,.1) 0);box-shadow:0 0 16px rgba(var(--A),.25)}
+html[data-tema=azul] .card.poly{background-image:radial-gradient(circle,rgba(var(--A),.22) 1.6px,transparent 2.4px),linear-gradient(160deg,rgba(255,255,255,.065),rgba(255,255,255,.025))}
+html[data-tema=azul] .card h2::before,html[data-tema=contraste] .card h2::before{background:var(--ac);box-shadow:0 0 0 3px rgba(var(--A),.18),0 0 10px var(--ac)}
+html[data-tema=azul] .hero{background-image:linear-gradient(rgba(255,255,255,.045) 1px,transparent 1px),linear-gradient(90deg,rgba(255,255,255,.045) 1px,transparent 1px),radial-gradient(120% 140% at 100% 0%,#1c7ed6 0%,rgba(28,126,214,0) 55%),radial-gradient(90% 120% at 0% 100%,#0b7285 0%,rgba(11,114,133,0) 60%)}
+html[data-tema=azul] .hero .k,html[data-tema=azul] .banc .bt{color:var(--ac2)}
+html[data-tema=azul] .hero::before{background:linear-gradient(90deg,transparent,var(--ac),transparent)}
+html[data-tema=azul] .hero .st b,html[data-tema=azul] .banc .bn{text-shadow:0 0 12px rgba(var(--A),.65)}
+html[data-tema=azul] .hero .st div{border-color:rgba(var(--A),.3)}
+html[data-tema=azul] .hero .art{filter:hue-rotate(185deg)}
+html[data-tema=azul] .banc{border-color:rgba(var(--A),.3)}
+html[data-tema=azul] input:focus,html[data-tema=azul] select:focus,html[data-tema=azul] textarea:focus,html[data-tema=azul] .opin:focus,html[data-tema=azul] .opl input:focus,html[data-tema=contraste] input:focus,html[data-tema=contraste] select:focus,html[data-tema=contraste] textarea:focus,html[data-tema=contraste] .opin:focus,html[data-tema=contraste] .opl input:focus{border-color:var(--ac)!important;box-shadow:0 0 0 3px rgba(var(--A),.35)}
+html[data-tema=azul] .opbusca,html[data-tema=contraste] .opbusca{border-color:var(--ac)}
+html[data-tema=azul] .opl.flash,html[data-tema=contraste] .opl.flash{box-shadow:inset 0 0 0 3px var(--ac)}
+html[data-tema=azul] .dsc .dsv,html[data-tema=azul] .avt span{color:var(--ac2)}
+/* --- alto contraste: preto puro, letra branca grande, bordas fortes, sem brilho --- */
+html[data-tema=contraste] body{background:#000}
+html[data-tema=contraste]{--bg:#000;--card:#000;--ink:#fff;--mut:#e0e0e0;--line:#9a9a9a}
+html[data-tema=contraste] header{background:#000}
+html[data-tema=contraste] .card{background:#000;border:2px solid #9a9a9a;box-shadow:none;backdrop-filter:none}
+html[data-tema=contraste] .card.poly{background-image:none}
+html[data-tema=contraste] .btn{background:#000;border:2px solid #fff;color:#fff;box-shadow:none;font-weight:700}
+html[data-tema=contraste] .btn.pri{background:#ffd43b;color:#000;text-shadow:none;border-color:#ffd43b}
+html[data-tema=contraste] .btn.ok{background:#2b8a3e;border-color:#fff}
+html[data-tema=contraste] .btn.bad{color:#ff8787;border-color:#ff8787;background:#000}
+html[data-tema=contraste] input,html[data-tema=contraste] select,html[data-tema=contraste] textarea{background:#000;border:2px solid #fff;color:#fff}
+html[data-tema=contraste] input::placeholder,html[data-tema=contraste] textarea::placeholder{color:#bdbdbd}
+html[data-tema=contraste] select option{background:#000}
+html[data-tema=contraste] .tabs button{background:#000;color:#fff;border:2px solid #9a9a9a}
+html[data-tema=contraste] .tabs button.on{background:#ffd43b;color:#000;border-color:#ffd43b;box-shadow:none}
+html[data-tema=contraste] .seg{background:#000;border:2px solid #9a9a9a}
+html[data-tema=contraste] .seg button{color:#fff}
+html[data-tema=contraste] .seg button.on{background:#ffd43b;color:#000;box-shadow:none}
+html[data-tema=contraste] .panel{background:#000;border-top:3px solid #ffd43b}
+html[data-tema=contraste] .stbtns button,html[data-tema=contraste] .conds button,html[data-tema=contraste] .lgc{background:#000;border-width:2px;border-color:#bdbdbd;color:#fff}
+html[data-tema=contraste] .hero{background:#000;border:2px solid #ffd43b;box-shadow:none}
+html[data-tema=contraste] .hero::before{display:none}
+html[data-tema=contraste] .hero .k{color:#ffd43b}
+html[data-tema=contraste] .hero p,html[data-tema=contraste] .hero .st span{color:#fff}
+html[data-tema=contraste] .hero .st div{background:#000;border:2px solid #9a9a9a}
+html[data-tema=contraste] .hero .st b,html[data-tema=contraste] .banc .bn,html[data-tema=contraste] .kpi b{text-shadow:none}
+html[data-tema=contraste] .hero .art{opacity:.3}
+html[data-tema=contraste] .mapwrap,html[data-tema=contraste] .opmapw,html[data-tema=contraste] .mdcrop{background:#0a0a0a;background-image:none;border:2px solid #9a9a9a}
+html[data-tema=contraste] .oplh,html[data-tema=contraste] .opbwrap,html[data-tema=contraste] .opbusca,html[data-tema=contraste] .mdbusca{background:#000}
+html[data-tema=contraste] .opl input{border-color:#fff}
+html[data-tema=contraste] .opperf{color:#e0e0e0}
+html[data-tema=contraste] .mut,html[data-tema=contraste] label,html[data-tema=contraste] th{color:#e0e0e0}
+html[data-tema=contraste] .ring span{background:#000}
+/* --- claro (sol forte): fundo claro, letra escura --- */
+html[data-tema=claro]{--bg:#eef1f5;--card:#fff;--ink:#111a24;--mut:#4a5868;--line:#c5ced8;--pri2:#fff1ea;--A:232,89,12;--ac:#e8590c;--ac2:#c2410c}
+html[data-tema=claro],html[data-tema=claro] body{background:#eef1f5;color:var(--ink)}
+html[data-tema=claro] .card{background:#fff;border:1px solid #d3dae2;box-shadow:0 1px 3px rgba(16,42,67,.1);backdrop-filter:none}
+html[data-tema=claro] .card.poly{background-image:radial-gradient(circle,rgba(232,89,12,.18) 1.6px,transparent 2.4px),linear-gradient(#fff,#fff)}
+html[data-tema=claro] .card h2,html[data-tema=claro] b,html[data-tema=claro] strong,html[data-tema=claro] .panel h3{color:#111a24}
+html[data-tema=claro] header b,html[data-tema=claro] header strong,html[data-tema=claro] .hero b,html[data-tema=claro] .banc b,html[data-tema=claro] .btn.pri b,html[data-tema=claro] .chip b,html[data-tema=claro] #toast b{color:#fff}
+html[data-tema=claro] input,html[data-tema=claro] select,html[data-tema=claro] textarea{background:#fff;border:1px solid #aeb9c5;color:#111a24}
+html[data-tema=claro] input::placeholder,html[data-tema=claro] textarea::placeholder{color:#8593a3}
+html[data-tema=claro] select option{background:#fff;color:#111a24}
+html[data-tema=claro] input:focus,html[data-tema=claro] select:focus,html[data-tema=claro] textarea:focus{background:#fff}
+html[data-tema=claro] input[type=date],html[data-tema=claro] input[type=datetime-local]{color-scheme:light}
+html[data-tema=claro] .btn{background:#fff;border:1px solid #aeb9c5;color:#111a24;box-shadow:0 1px 2px rgba(16,42,67,.1)}
+html[data-tema=claro] .btn:hover{background:#f4f6f9}
+html[data-tema=claro] .btn.pri{color:#fff;border:0;background:var(--fogo)}
+html[data-tema=claro] .btn.ok{color:#fff;border:0}
+html[data-tema=claro] .btn.bad{color:#c92a2a;border-color:#f0a0a0;background:#fff}
+html[data-tema=claro] .seg{background:#e6eaf0;border:1px solid var(--line)}
+html[data-tema=claro] .seg button{color:#33404f}
+html[data-tema=claro] .seg button.on{background:#fff;color:#c2410c;box-shadow:0 1px 4px rgba(16,42,67,.2)}
+html[data-tema=claro] .tabs button{background:#fff;color:#33404f;border:1px solid var(--line)}
+html[data-tema=claro] .tabs button.on{background:linear-gradient(135deg,#ffb11f,#ff6a13 50%,#e8341c);color:#fff;border-color:transparent;box-shadow:0 2px 10px rgba(232,89,12,.35)}
+html[data-tema=claro] .kpi{background:linear-gradient(160deg,#fff6f0,#ffe9dc);border-color:#ffd0b0}
+html[data-tema=claro] .kpi b{color:#c2410c;text-shadow:none}
+html[data-tema=claro] .hint{background:#fff8e6;border-color:#f3dca4;color:#5c3d00}
+html[data-tema=claro] .panel{background:#fff;color:var(--ink)}
+html[data-tema=claro] .sheet{background:rgba(10,20,30,.45)}
+html[data-tema=claro] .stbtns button,html[data-tema=claro] .conds button,html[data-tema=claro] .lgc{background:#fff;border-color:#aeb9c5;color:#111a24}
+html[data-tema=claro] .lgc.on{background:#fff3bf;border-color:#e8a400}
+html[data-tema=claro] .mapwrap{background-color:#fbfcfd;background-image:radial-gradient(circle,rgba(0,0,0,.08) 1.5px,transparent 2.2px);border:1px solid var(--line)}
+html[data-tema=claro] .mapz button{background:rgba(255,255,255,.95);color:#111a24;border:1px solid #aeb9c5}
+html[data-tema=claro] .bar{background:#e3e9ef}
+html[data-tema=claro] a{color:#c2410c}
+html[data-tema=claro] .ring{background:conic-gradient(#e8590c calc(var(--p)*1%),#e3e9ef 0);box-shadow:none}
+html[data-tema=claro] .ring span{background:#fff;color:#111a24}
+html[data-tema=claro] #opId{color:#111a24}
+html[data-tema=claro] .opgrid label{color:#111a24}
+html[data-tema=claro] .opav{color:#b35c00}
+html[data-tema=claro] .oplh,html[data-tema=claro] .opbwrap,html[data-tema=claro] .opbusca,html[data-tema=claro] .mdbusca{background:#fff}
+html[data-tema=claro] .opl input::placeholder{color:rgba(0,0,0,.25)}
+html[data-tema=claro] .opl.carregado .oplid span{color:#2b8a3e}
+html[data-tema=claro] .opperf{color:#5d6b78}
+html[data-tema=claro] .opperf.opmd{color:#1864ab}
+html[data-tema=claro] .opadd{color:#b08900}
+html[data-tema=claro] .opmapw,html[data-tema=claro] .mdcrop{background:#fbfcfd;border-color:var(--line)}
+html[data-tema=claro] .mdk b{color:#111a24}
+html[data-tema=claro] .mdid{color:#e67700}
+html[data-tema=claro] .dsc{background:#f6f8fa;border-color:#aeb9c5;color:#33404f}
+html[data-tema=claro] .dsc .dsv{color:#c2410c}
+html[data-tema=claro] .dscam,html[data-tema=claro] .dschip{background:#f1f3f5;color:#111a24}
+html[data-tema=claro] .dschip.on{background:#ffe8cc;border-color:#e8590c}
+html[data-tema=claro] .dsth img{border-color:#aeb9c5}
+html[data-tema=claro] .avm{background:#f1f3f5}
+html[data-tema=claro] .envbar,html[data-tema=claro] .envbox{background:#fff4e6;color:#5c3d00}
+html[data-tema=claro] .envbar.off,html[data-tema=claro] .envbox.off{background:#fff5f5;color:#7a1010}
+html[data-tema=claro] .envbox.ok{background:#ebfbee;color:#1b4d2b}
+html[data-tema=claro] .envbar b.n{color:#d9480f}html[data-tema=claro] .envbar.off b.n{color:#c92a2a}
+html[data-tema=claro] .opst button,html[data-tema=claro] .agr{background:#fff}
+html[data-tema=claro] .opst button.on{color:#fff}
 </style>
 </head>
 <body>
@@ -332,6 +463,20 @@ let view='home', tab='mapa', zoom=1, listFilter='todos', listQ='', sel=null;
 try{const d=JSON.parse(localStorage.getItem(KEY));if(d&&Array.isArray(d.polys))S=Object.assign(S,d);}catch(e){}
 try{S.polys.forEach(p=>(p.holes||[]).forEach(migraCond));}catch(e){}
 function save(){try{localStorage.setItem(KEY,JSON.stringify(S));}catch(e){toast('Não deu para salvar no aparelho — faça um backup');}}
+/* ===== temas de cores (por aparelho, S.ui.tema). Só o visual muda; cores com significado (caminhão, status, avisos ⛔, perdido, Ibegel) ficam iguais ===== */
+const TEMAS=[{k:'fogo',n:'Escuro fogo',d:'O de sempre: escuro com laranja',meta:'#070b12',v:['#070b12','#ff6a13','#1a2130','#ffb27a']},
+  {k:'azul',n:'Escuro azul',d:'Escuro com azul, mais calmo',meta:'#06101c',v:['#06101c','#1c7ed6','#15233a','#a5d8ff']},
+  {k:'claro',n:'Claro (sol forte)',d:'Fundo branco, letra escura: lê melhor no sol',meta:'#0b0f17',v:['#eef1f5','#e8590c','#ffffff','#111a24']},
+  {k:'contraste',n:'Alto contraste',d:'Preto e branco com amarelo, bordas fortes',meta:'#000000',v:['#000000','#ffd43b','#000000','#ffffff']}];
+const temaAtual=()=>{const t=S.ui&&S.ui.tema;return TEMAS.some(x=>x.k===t)?t:'fogo';};
+function temaAplica(){const t=temaAtual(),r=document.documentElement;if(t==='fogo')delete r.dataset.tema;else r.dataset.tema=t;
+  const m=document.querySelector('meta[name=theme-color]');if(m)m.content=(TEMAS.find(x=>x.k===t)||TEMAS[0]).meta;}
+temaAplica();
+function temaSheet(){const t=temaAtual();
+  openSheet(`<h3>🎨 Tema de cores<button class="btn sm" id="tmX">Fechar</button></h3><p class="mut" style="margin:0 0 10px">Muda só o visual deste aparelho. As cores do caminhão, do status do furo e dos avisos ⛔ continuam as mesmas.</p>
+  <div class="temas">${TEMAS.map(x=>{const[bg,ac,cd,tx]=x.v;return`<button class="tmop ${x.k===t?'on':''}" data-tema="${x.k}"><div class="tmv" style="background:${bg};border:1px solid ${x.k==='claro'?'#c5ced8':'#333'}"><i class="t" style="background:${ac}"></i><i style="background:${cd};border:1px solid ${tx}33"></i><span><em style="background:#1f9d55"></em><em style="background:#f6d80b"></em><em style="background:#e3322b"></em><em style="background:#e64980"></em></span><i style="background:${tx};width:60%;height:6px"></i></div><b>${x.k===t?'✓ ':''}${esc(x.n)}</b><small>${esc(x.d)}</small></button>`;}).join('')}</div>`);
+  $('#tmX').onclick=closeSheet;
+  document.querySelectorAll('.tmop').forEach(b=>b.onclick=()=>{S.ui=Object.assign(S.ui||{},{tema:b.dataset.tema});save();temaAplica();temaSheet();toast('Tema: '+TEMAS.find(x=>x.k===b.dataset.tema).n);});}
 
 /* ===== Utilidades ===== */
 const $=s=>document.querySelector(s);
@@ -708,9 +853,9 @@ document.addEventListener('visibilitychange',()=>{if(!document.hidden)syncNow();
 function go(v){view=v;sel=null;render();window.scrollTo(0,0);}
 $('#back').onclick=()=>{if(view==='poly'||view==='novo'||view==='cam'||view==='indic')go('home');else if(view==='editpoly')go('poly');};
 function render(){
-  const b=$('#back'),h=$('#hdrBtn');h.style.display='none';h.onclick=null;
+  const b=$('#back'),h=$('#hdrBtn');h.style.display='none';h.onclick=null;h.title='';h.removeAttribute('aria-label');
   b.style.display=view==='home'?'none':'';
-  if(view==='home')renderHome();
+  if(view==='home'){renderHome();h.style.display='';h.textContent='🎨';h.title='Tema de cores';h.setAttribute('aria-label','Tema de cores');h.onclick=temaSheet;}
   else if(view==='novo')renderNovo();
   else if(view==='editpoly')renderNovo(cur());
   else if(view==='poly')renderPoly();
@@ -958,7 +1103,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-08.5';
+const APP_VER='2026-12-08.6';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -1411,7 +1556,7 @@ function renderPoly(){setTimeout(()=>{try{raioChecar(cur());}catch(e){}},0);
 function refazPoly(){const p=cur();if(p&&tab==='med'&&$('#mdMap')&&!medListaOn&&medRepinta(p))return;renderPoly();}
 const p0=()=>cur();
 function polyMenu(){
-  openSheet(`<h3>Polígono<button class="btn sm" id="mClose">Fechar</button></h3><div class="btns" style="flex-direction:column"><button class="btn pri" id="mFech" style="min-height:52px">🏁 Fechar desmonte (conferir tudo e mandar)</button><button class="btn pri" id="mWpp">📲 Resumo para o WhatsApp</button><button class="btn" id="mPlE">Gerar planilha de carregamento (modelo Enaex)</button><button class="btn" id="mPlW">📗 Acompanhar planilha (preenche o app sozinho)</button><button class="btn pri" id="mCfPl">🔎 Conferir com planilha do caminhão</button><button class="btn" id="mPlI">Importar planilha preenchida</button><button class="btn" id="mTz">Importar tempos de detonação</button><button class="btn" id="mMed">Atualizar com a medição (Medição Enaex)</button><button class="btn pri" id="mProj">Plano de fogo (diâmetro, malha, produto, carga, tampão)</button><button class="btn" id="mPrint">Relatório completo (imprimir / PDF)</button><button class="btn" id="mCpdf">Croqui em PDF (A4 / A3)</button><button class="btn" id="mLote">Lotes em uso (produto, booster, detonador)</button><button class="btn" id="mEdit">Editar dados (mina, POL, data…)</button><button class="btn" id="mAdd">Adicionar furo extra</button><button class="btn" id="mBg">${p0().bg?'Trocar / reposicionar croqui de fundo':'Colocar croqui de fundo (PDF ou foto)'}</button>${p0().bg?'<button class="btn" id="mBgDel">Remover croqui de fundo</button>':''}<button class="btn" id="mRaio">${S.raioOff?'⚡ Ligar alerta de raio':'⚡ Desligar alerta de raio'}</button><button class="btn" id="mCsv">Exportar furos (CSV / Excel)</button><button class="btn bad" id="mDel">Excluir polígono</button></div>`);
+  openSheet(`<h3>Polígono<button class="btn sm" id="mClose">Fechar</button></h3><div class="btns" style="flex-direction:column"><button class="btn pri" id="mFech" style="min-height:52px">🏁 Fechar desmonte (conferir tudo e mandar)</button><button class="btn pri" id="mWpp">📲 Resumo para o WhatsApp</button><button class="btn" id="mPlE">Gerar planilha de carregamento (modelo Enaex)</button><button class="btn" id="mPlW">📗 Acompanhar planilha (preenche o app sozinho)</button><button class="btn pri" id="mCfPl">🔎 Conferir com planilha do caminhão</button><button class="btn" id="mPlI">Importar planilha preenchida</button><button class="btn" id="mTz">Importar tempos de detonação</button><button class="btn" id="mMed">Atualizar com a medição (Medição Enaex)</button><button class="btn pri" id="mProj">Plano de fogo (diâmetro, malha, produto, carga, tampão)</button><button class="btn" id="mPrint">Relatório completo (imprimir / PDF)</button><button class="btn" id="mCpdf">Croqui em PDF (A4 / A3)</button><button class="btn" id="mLote">Lotes em uso (produto, booster, detonador)</button><button class="btn" id="mEdit">Editar dados (mina, POL, data…)</button><button class="btn" id="mAdd">Adicionar furo extra</button><button class="btn" id="mBg">${p0().bg?'Trocar / reposicionar croqui de fundo':'Colocar croqui de fundo (PDF ou foto)'}</button>${p0().bg?'<button class="btn" id="mBgDel">Remover croqui de fundo</button>':''}<button class="btn" id="mTema">🎨 Tema de cores</button><button class="btn" id="mRaio">${S.raioOff?'⚡ Ligar alerta de raio':'⚡ Desligar alerta de raio'}</button><button class="btn" id="mCsv">Exportar furos (CSV / Excel)</button><button class="btn bad" id="mDel">Excluir polígono</button></div>`);
   const p=cur();
   $('#mClose').onclick=closeSheet;
   $('#mEdit').onclick=()=>{closeSheet();go('editpoly');};
@@ -1427,6 +1572,7 @@ function polyMenu(){
   $('#mAdd').onclick=()=>{closeSheet();addExtra(p);};
   $('#mBg').onclick=()=>{closeSheet();bgMenu(p);};
   if($('#mBgDel'))$('#mBgDel').onclick=()=>confirmBox('Remover o croqui de fundo deste polígono?',()=>{delete p.bg;bgDel(p.id);const y=SY();if(y.bq)delete y.bq[p.id];markP(p.id);save();renderPoly();},'Remover');
+  $('#mTema').onclick=()=>temaSheet();
   $('#mRaio').onclick=()=>{S.raioOff=!S.raioOff;save();closeSheet();toast(S.raioOff?'Alerta de raio desligado':'Alerta de raio ligado');if(!S.raioOff)raioChecar(p,true);else raioPinta();};
   $('#mCsv').onclick=()=>exportBox('Furos (CSV)',`POL${p.pol}-${p.data}.csv`,csv(p),'text/csv');
   $('#mDel').onclick=()=>confirmBox((pendDoPoly(p.id)?`⚠ ${plural(pendDoPoly(p.id),'furo deste polígono ainda não foi enviado','furos deste polígono ainda não foram enviados')} para a base. Se excluir agora, esses lançamentos se perdem. `:'')+`Excluir POL ${p.pol} e todos os lançamentos? Isso não pode ser desfeito.`,()=>{markDel(p);S.polys=S.polys.filter(x=>x.id!==p.id);S.cur=null;save();go('home');},'Excluir');
