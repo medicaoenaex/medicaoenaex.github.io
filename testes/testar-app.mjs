@@ -343,6 +343,15 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
     await page.waitForSelector('.tabs button[data-t="med"].on');
     v.semErro('#medicao');
   });
+  await passo('Medição: furos bem visíveis (falta medir branco cheio com borda, nada transparente)', async () => {
+    await page.waitForSelector('#mdMap .opd');
+    const r = await page.evaluate(() => { const p = cur(); const i = p.holes.findIndex(h => !medFeito(h) && h.status !== 'perdido' && !legFills(h).length);
+      const g = document.querySelector(`#mdMap [data-mi="${i}"]`); const c = g && g.querySelectorAll('circle'); const fu = c && [...c].find(x => x.getAttribute('fill') !== 'none');
+      return { i, op: g && g.getAttribute('opacity'), fill: fu && fu.getAttribute('fill'), st: fu && fu.getAttribute('stroke'), txt: g && g.querySelector('text').getAttribute('fill') }; });
+    confere(r.i >= 0 && !r.op && r.fill === '#f8f9fa', 'furo sem medir: ' + JSON.stringify(r));
+    confere(r.st === '#14202b' && r.txt === '#14202b', 'borda/número do furo sem medir: ' + JSON.stringify(r));
+    v.semErro('furos visíveis na Medição');
+  });
   await passo('botões da tela inicial: 👷 Operadores e 📊 Indicadores', async () => {
     await page.evaluate(() => go('home'));
     for (const id of ['#goCam', '#goInd']) {
