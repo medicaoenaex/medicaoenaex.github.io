@@ -86,6 +86,18 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
     v.semErro('tela inicial');
   });
 
+  await passo('🎨 tema de cores: troca, guarda no aparelho e não mexe nas cores do status', async () => {
+    const st0 = await page.evaluate(() => JSON.stringify(ST));
+    await page.click('#hdrBtn');
+    await page.waitForSelector('.tmop[data-tema="claro"]');
+    for (const t of ['azul', 'claro', 'contraste', 'bancada', 'malha', 'detonacao', 'fogo']) {
+      await page.click(`.tmop[data-tema="${t}"]`);
+      const r = await page.evaluate(() => ({ d: document.documentElement.dataset.tema || 'fogo', s: S.ui.tema, st: JSON.stringify(ST) }));
+      confere(r.d === t && r.s === t && r.st === st0, `tema ${t}: ${JSON.stringify(r)}`);
+    }
+    await page.click('#tmX');
+    v.semErro('tema de cores');
+  });
   await passo('cria polígono de teste (malha 5 x 10)', async () => {
     await page.click('#novo');
     await page.waitForSelector('#fMina');
