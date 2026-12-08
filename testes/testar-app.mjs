@@ -204,6 +204,29 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
     confere(r.wpp, 'WhatsApp sem densidade por caminhão');
     v.semErro('densidade por caminhão');
   });
+  await passo('aviso de limite na aba Operador não cobre a digitação (fica na linha, só ao sair do campo)', async () => {
+    await page.evaluate(() => { const p = cur(); p.proj = Object.assign(p.proj || {}, { kg: 100, tampao: 3 }); p.holes[30].status = 'pendente'; p.holes[30].decks = []; p.holes[30].tampao = null; save(); tab = 'oper'; operFiltro = 'todos'; renderPoly(); });
+    const sel = '.opl[data-i="30"]';
+    await page.locator(sel).scrollIntoViewIfNeeded();
+    await page.click(`${sel} [data-k="kg"]`);
+    await page.waitForTimeout(150); // o campo seleciona o texto ao focar
+    await page.keyboard.type('1');
+    const meio = await page.$eval(sel, r => ({ lim: r.classList.contains('lim'), txt: !!r.querySelector('.oplim') }));
+    confere(!meio.lim && !meio.txt, 'acendeu aviso no meio do número: ' + JSON.stringify(meio));
+    await page.keyboard.type('50');
+    await page.keyboard.press('Enter'); // vai para o próximo campo (sai do campo da carga)
+    await page.waitForTimeout(300);
+    const r = await page.evaluate(s => { const row = document.querySelector(s); const m = row.querySelector('.oplim'); const a = document.activeElement; return { lim: row.classList.contains('lim'), txt: m && m.textContent, foco: a && a.dataset && a.dataset.k, tarja: !!document.querySelector('#aviso:not(.leve)'), kg: holeKg(cur().holes[30]) }; }, sel);
+    confere(r.kg === 150, 'carga não salvou: ' + JSON.stringify(r));
+    confere(r.lim && /passou da programada/.test(r.txt || ''), 'aviso não apareceu na linha: ' + JSON.stringify(r));
+    confere(!r.tarja, 'tarja vermelha por cima da tela');
+    confere(r.foco === 'pm', 'foco não foi para o próximo campo: ' + JSON.stringify(r));
+    await page.keyboard.press('Enter'); await page.waitForTimeout(150); await page.keyboard.type('2'); await page.keyboard.press('Enter'); await page.waitForTimeout(300);
+    const t = await page.$eval(sel, r => r.querySelector('.oplim').textContent);
+    confere(/tampão 2,0 m menor/.test(t), 'aviso de tampão: ' + t);
+    await page.screenshot({ path: '/tmp/aviso-linha.png' });
+    v.semErro('aviso limite operador');
+  });
   await passo('link direto #medicao abre a aba Medição', async () => {
     await page.goto(BASE + '/carregamento-campo.html#medicao');
     await page.reload();
