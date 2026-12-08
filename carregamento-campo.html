@@ -283,6 +283,7 @@ header h1 .logo svg{width:24px;height:24px}
 .opadd{display:block;font-style:normal;font-size:11px;font-weight:800;color:#ffd43b;text-transform:uppercase}
 #opMap.add{cursor:crosshair}
 .dsg{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr 40px;gap:6px;align-items:center;margin-top:8px}.dsg b{font-size:14px}.dsc{min-height:46px;border-radius:10px;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.25);color:#cfd8e3;font-size:18px;font-weight:800}.dsc .dsv{display:block;font-size:22px;font-weight:900;color:#ffb27a;line-height:1.1}.dsc .dsp{display:block;font-size:12px;font-weight:600;color:var(--mut)}.dsmed{font-size:30px;font-weight:900;color:#ffb27a;font-family:"Orbitron",ui-monospace,monospace;text-shadow:0 0 10px rgba(255,140,60,.4)}.dsc.on{border-style:solid;border-color:rgba(255,177,31,.5);color:#fff}
+.dscam{display:flex;flex-direction:column;gap:2px;background:rgba(255,255,255,.06);border-radius:10px;padding:8px 12px;margin:0 0 8px}.dscam>b{font-size:24px}.dscam span{font-size:15px}.dschip.on{background:rgba(255,255,255,.2);border-color:#fff;font-weight:800}
 .dsl{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.dschip{background:rgba(255,255,255,.06);border:1px solid var(--line);color:#fff;border-radius:999px;padding:8px 12px;font-size:15px}
 .ag{display:flex;flex-direction:column;gap:6px}.agm{font-size:12px;font-weight:800;letter-spacing:.04em;text-transform:uppercase;color:var(--mut,#7d8a99);margin:6px 0 0}.agr{display:flex;gap:10px;align-items:center;border:1px solid var(--line);border-left:6px solid var(--c);border-radius:12px;padding:8px 10px;cursor:pointer;background:var(--card,#fff)}.agr .agn{min-width:64px;font-weight:800;font-size:18px;color:var(--c)}.agr .agd{flex:1;min-width:0;font-size:13px}.agr .agd b{font-size:14px}.agr .agk{text-align:right;font-size:12px;white-space:nowrap}.agr .agk b{display:block;font-size:18px}.agst{display:inline-block;font-size:11px;font-weight:700;border-radius:8px;padding:1px 6px;color:#fff;background:#5b6676}.agst.on{background:#1f9d55;animation:agp 1.6s infinite}button.agst{border:0;cursor:pointer;font-family:inherit;padding:3px 8px}.agst.cs-rec{background:#e67700;animation:none}.agst.cs-fim{background:#343a40;animation:none}.agst.cs-ini{background:#1f9d55}.opst{display:flex;gap:6px;margin:8px 0 0}.opst button{flex:1;min-height:54px;font-size:15px;font-weight:800;border-radius:12px;border:2px solid var(--line);background:var(--card,#fff);color:inherit;line-height:1.15;padding:4px}.opst button small{display:block;font-size:11px;font-weight:600;opacity:.85}.opst button.on{color:#fff;border-color:transparent}.opst button.on.s-ini{background:#1f9d55}.opst button.on.s-rec{background:#e67700}.opst button.on.s-fim{background:#343a40}.csb{display:flex;flex-direction:column;gap:8px}.csb button{min-height:60px;font-size:18px;font-weight:800}@keyframes agp{50%{opacity:.55}}
 .avg{display:grid;grid-template-columns:repeat(auto-fill,minmax(150px,1fr));gap:8px}.avp{border:1px solid var(--line);border-radius:12px;padding:8px;cursor:pointer;background:var(--card,#fff)}.avt{display:flex;justify-content:space-between;align-items:baseline}.avt span{font-weight:800;color:#ff6a13}.avm{background:#1d2530;border-radius:8px;margin:6px 0;aspect-ratio:4/3;display:flex}.avm svg{width:100%;height:100%}.avc{display:flex;flex-wrap:wrap;gap:4px 8px;font-size:12px;margin:4px 0}.avc i{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:3px;vertical-align:-1px}
@@ -953,7 +954,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-04.2';
+const APP_VER='2026-12-08.1';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -2417,7 +2418,7 @@ async function imprimir(p){
     const cams=[...new Set([...Object.keys(r.cam),...Object.keys(p.cams||{})])].filter(c=>c!=='Sem caminhão'||r.cam[c]);
     const ck=k=>{const c=(p.check||{})[k];const it=k==='pre'?CHK_PRE:CHK_FIM;return T(it.map((t,i)=>[esc(t),c&&c.it&&c.it[i]?'✔':'—']),['Item','Conferido'])+`<p>${c&&c.ts?'Registrado por <b>'+esc(c.nome)+'</b> em '+new Date(c.ts).toLocaleString('pt-BR'):'Não registrado'}</p>`;};
     let h=`<h1>Relatório de carregamento – POL ${esc(p.pol)}</h1><div>${esc(p.mina)}${p.cava?' / '+esc(p.cava):''}${p.banco?' · Banco '+esc(p.banco):''} · Data ${brDate(p.data)}${p.resp?' · Responsável: '+esc(p.resp):''} · Situação: <b>${SITU[situDe(p)].n}</b>${p.detAt?' em '+new Date(p.detAt).toLocaleString('pt-BR'):''}</div><div style="color:#555">Gerado em ${new Date().toLocaleString('pt-BR')}${meuNome()?' por '+esc(meuNome()):''}</div>
-    ${planoTxt(p)?`<p><b>Plano de fogo:</b> ${esc(planoTxt(p))}</p>`:''}${amostras(p).length?`<p><b>Amostras de densidade:</b> ${amostras(p).map(a=>esc(new Date(a.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+' '+(a.cam?camCurto(a.cam)+' ':'')+leituras(a).map(v=>fmt(v,2)).join('/'))).join(' · ')} — média ${fmt(mediaDens(amostras(p)),2)} g/cm³</p>`:''}<h2>Resumo</h2>${T([[r.total,r.st.carregado,r.st.pendente,r.st.repasse,r.st.perdido,r.st.nao,r.agua,fmt(r.kg)+' kg',fmt(r.pmMed,1)+' / '+fmt(r.ppMed,1)+' m']],['Furos','Carregados','Pendentes','Repasse','Perdidos','Não carregar','Com água','Total lançado','Prof. média med./proj.'])}
+    ${planoTxt(p)?`<p><b>Plano de fogo:</b> ${esc(planoTxt(p))}</p>`:''}${amostras(p).length?`<p><b>Amostras de densidade por caminhão:</b></p><ul>${dsPorCam(p).map(x=>`<li><b>${esc(camCurto(x.cam)||'sem caminhão')}</b> — média ${fmt(x.media,3)} g/cm³: ${x.lista.map((a,i)=>esc(`A${i+1} ${new Date(a.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}${a.furo?' (furo '+a.furo+')':''} `+leituras(a).map(v=>fmt(v,3)).join('/'))).join(' · ')}</li>`).join('')}</ul>`:''}<h2>Resumo</h2>${T([[r.total,r.st.carregado,r.st.pendente,r.st.repasse,r.st.perdido,r.st.nao,r.agua,fmt(r.kg)+' kg',fmt(r.pmMed,1)+' / '+fmt(r.ppMed,1)+' m']],['Furos','Carregados','Pendentes','Repasse','Perdidos','Não carregar','Com água','Total lançado','Prof. média med./proj.'])}
     <h2>Consumo lançado</h2>${T([...Object.entries(r.prod).map(([k,v])=>[esc(k),fmt(v)+' kg']),['Booster',fmt(r.booster)+' un'],['Brinel',fmt(r.brinel)+' un'],...Object.entries(r.det).map(([k,v])=>[esc(k),fmt(v)+' un'])],['Item','Quantidade'])}`;
     if(temKgProj(p)){const lanc=cf.n.ok+cf.n.abaixo+cf.n.acima;h+=`<h2>Projeto x executado</h2>${T([[fmt(cf.kgProj)+' kg',fmt(cf.kgExec)+' kg',cf.kgProj?fmt((cf.kgExec-cf.kgProj)/cf.kgProj*100,1)+'%':'–',`${cf.n.ok}/${lanc}`,cf.n.abaixo,cf.n.acima,cf.profBaixa]],['Carga projeto','Executado','Diferença',`Na tolerância (±${fmt(pj.tolKg,0)}%)`,'Abaixo','Acima','Prof. abaixo'])}`;}
     if(pj.afast!=null&&pj.espac!=null)h+=`<h2>Contas do desmonte</h2>${contasHtml(p)}`;
@@ -2466,6 +2467,7 @@ function wppTexto(p,o,D){
   {const ib=p.holes.filter(h=>temLeg(h,'ibegel'));if(ib.length){const q=ib.reduce((t,h)=>t+(num(h.ibg)||0),0);L.push(`• ${ib.length} furo${ib.length>1?'s':''} com Ibegel${q?' – '+fmt(q)+' cartuchos':''} (${ib.slice(0,20).map(h=>h.id).join(', ')}${ib.length>20?'…':''})`);}}
   L.push('','*Frota utilizada:*','');
   Object.entries(D.frota).forEach(([c,ps])=>{const op=D.oper[c];Object.entries(ps).forEach(([pr,kg])=>L.push(`• ${c} - ${fmt(kg)}kg ${pr}${op?' - Op. '+op:''}`.trim()));});
+  {const pc=dsPorCam(p);if(pc.length){L.push('','*Densidade (copo):*','');pc.forEach(x=>L.push(`• ${camWpp(x.cam)} - média ${fmt(x.media,3)} g/cm³ (${x.lista.length} amostra${x.lista.length>1?'s':''}: ${x.lista.map(a=>fmt(mediaDens([a]),3)).join(' / ')})`));}}
   const stc=Object.keys(p.cams||{}).map(c=>[c,camOpDe(c)]).filter(x=>x[1]);
   if(stc.length){L.push('','*Status dos caminhões:*','');stc.forEach(([c,o])=>{const e=camEstado(c,(agoraDados().find(x=>x.cam===c)||{}).last);L.push(`• ${camWpp(c)} - ${e.man?OPST[e.k].n+' às '+hm(e.desde):'Carregando (voltou do recarregar)'}`);});}
   L.push('','Mina: '+(p.mina||''),'Operação: '+D.carr.length+' Furos','Impacto: '+(o.impacto||'Não'),'','*D+1:*','Data: '+brDate(o.d1data),'Mina: '+(o.d1mina||p.mina||''),'Operação: '+(o.d1op||''));
@@ -3321,6 +3323,10 @@ const DS_T=[['v','0 min'],['v15','15 min'],['v30','30 min']];
 const amostras=(p,cam)=>Object.entries(p.dsam||{}).map(([id,a])=>Object.assign({id},a)).filter(a=>a&&DS_T.some(([k])=>a[k]!=null)&&(cam==null||a.cam===cam)).sort((a,b)=>a.ts-b.ts);
 const leituras=a=>DS_T.map(([k])=>a[k]).filter(v=>v!=null);
 const mediaDens=l=>{const v=l.flatMap(leituras);return v.length?Math.round(v.reduce((s,x)=>s+x,0)/v.length*1000)/1000:null;};
+// amostras separadas por caminhão (cada amostra guarda o caminhão em a.cam): [{cam,lista,media}]
+function dsPorCam(p){const m={};amostras(p).forEach(a=>{(m[a.cam||'']=m[a.cam||'']||[]).push(a);});return Object.entries(m).map(([cam,lista])=>({cam,lista,media:mediaDens(lista)}));}
+// caminhão cujas amostras a aba Operador mostra (null = o do celular); deixa quem tira amostra de vários caminhões trocar sem mudar o "seu caminhão"
+let dsVer=null;
 function densCamAtualiza(p,cam){const l=amostras(p,cam);p.cams=p.cams||{};p.cams[cam]=p.cams[cam]||{};p.cams[cam].dens=mediaDens(l);}
 // lança uma leitura (0, 15 ou 30 min) numa amostra nova ou existente
 function amostraNova(p,meu,depois,idEx,kEx){
@@ -3328,14 +3334,18 @@ function amostraNova(p,meu,depois,idEx,kEx){
   const ult=[...p.holes].filter(h=>h.ts&&camsDoFuro(h).includes(meu)).sort((a,b)=>b.ts-a.ts)[0];
   const nAm=a?amostras(p,a.cam).findIndex(x=>x.id===idEx)+1:amostras(p,meu).length+1;
   const modo=(S.ui&&S.ui.dsModo)||'peso';
+  const camA=a?a.cam:meu;const outrosCam=a?[...new Set([...CAMS,...camsPoly(p),...dsPorCam(p).map(x=>x.cam)])].filter(c=>c&&c!==camA):[];
   openSheet(`<h3>Amostra ${nAm} · ${tn}<button class="btn sm" id="dsX">Fechar</button></h3>
-  <p class="mut" style="margin:0 0 6px">🚛 ${esc(a?a.cam:meu)} · ${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}${!a&&ult?' · depois do furo '+esc(ult.id):''}${pr.dens!=null?' · plano '+fmt(pr.dens,2):''}</p>
+  <div class="dscam" style="border-left:10px solid ${camCor(camA)}"><b>🚛 ${esc(camCurto(camA)||'sem caminhão')}</b><span>Escreva no copo: <b>${esc(camCurto(camA))} · A${nAm}</b></span></div>
+  <p class="mut" style="margin:0 0 6px">${new Date().toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}${!a&&ult?' · depois do furo '+esc(ult.id):''}${a&&a.furo?' · depois do furo '+esc(a.furo):''}${pr.dens!=null?' · plano '+fmt(pr.dens,2):''}</p>
   <div class="seg" id="dsM"><button data-m="peso" class="${modo==='peso'?'on':''}">Peso do copo (g)</button><button data-m="dens" class="${modo==='dens'?'on':''}">Densidade (g/cm³)</button></div>
   <input id="dsV" class="opin" inputmode="decimal" enterkeyhint="done" placeholder="${modo==='peso'?'ex.: 605':'ex.: 1,12'}" style="width:100%;margin-top:8px">
   <div id="dsR" style="margin-top:8px;min-height:44px;text-align:center"></div>
   <div id="dsAv" class="opav"></div>
   <button class="btn ok opgo" id="dsOk">✔ Registrar ${tn}</button>
-  ${modo==='peso'?`<p class="mut" style="margin:6px 0 0">Como na planilha: densidade = (peso − ${COPO_TARA} g) ÷ ${COPO_VOL}.</p>`:''}`);
+  ${modo==='peso'?`<p class="mut" style="margin:6px 0 0">Como na planilha: densidade = (peso − ${COPO_TARA} g) ÷ ${COPO_VOL}.</p>`:''}
+  ${a&&outrosCam.length?`<details style="margin-top:10px"><summary class="mut">Amostra no caminhão errado? Trocar caminhão</summary><div class="dsl">${outrosCam.map(c=>`<button class="dschip" data-dsmv="${esc(c)}" style="border-left:6px solid ${camCor(c)}">${esc(camCurto(c))}</button>`).join('')}</div></details>`:''}`);
+  document.querySelectorAll('[data-dsmv]').forEach(b=>b.onclick=()=>{const nc=b.dataset.dsmv;const v=Object.assign({},p.dsam[idEx]);const vel=v.cam;v.cam=nc;p.dsam[idEx]=v;densCamAtualiza(p,vel);densCamAtualiza(p,nc);markP(p.id);save();closeSheet();toast(`Amostra passou para o ${camCurto(nc)}`);depois&&depois();});
   const calc=()=>{const n=num($('#dsV').value);return modo==='peso'?{d:densDePeso(n),g:n}:{d:densNum($('#dsV').value),g:null};};
   const av=()=>{const {d}=calc();$('#dsR').innerHTML=d!=null&&modo==='peso'?`<span class="mut">Densidade</span><br><b class="dsmed" style="font-size:40px">${fmt(d,3)}</b> <span class="mut">g/cm³</span>`:'';
     $('#dsAv').innerHTML=densFora(d)?'⚠️ Fora do comum (0,5 a 1,6 g/cm³)':(d!=null&&pr.dens!=null&&Math.abs(d-pr.dens)>0.05?`⚠️ Diferente do plano (${fmt(pr.dens,2)})`:'');};
@@ -3366,11 +3376,15 @@ async function amFotoNova(p,id){const a=(p.dsam||{})[id];if(!a)return;const file
     if(ok&&SY().token&&!SY().fotoOff){enviarFotos();toast('Foto da amostra guardada e enviada para a equipe');}else toast(ok?'Foto da amostra guardada neste celular (sobe quando entrar na equipe online)':'Aparelho sem espaço para a foto');}
   catch(e){busy();toast('Não consegui abrir a foto');}}
 function amostraApagar(p,id){const a=(p.dsam||{})[id];if(!a)return;confirmBox(`Apagar a amostra das ${new Date(a.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}?`,()=>{p.dsam[id]=null;densCamAtualiza(p,a.cam);markP(p.id);save();renderPoly();},'Apagar');}
-function amostrasHTML(p,meu){const l=amostras(p,meu);const m=mediaDens(l);
-  return `<div class="card op"><div class="opbar"><h2 style="margin:0">🧪 Densidade</h2><span style="margin-left:auto;text-align:right">${l.length?`<span class="mut" style="font-size:13px">média de ${l.length} amostra${l.length>1?'s':''}</span><br><b class="dsmed">${fmt(m,3)}</b> <span class="mut">g/cm³</span>`:'<span class="mut">nenhuma amostra ainda</span>'}</span></div>
+function amostrasHTML(p,meu,dono){dono=dono||meu;const l=amostras(p,meu);const m=mediaDens(l);
+  const pc=dsPorCam(p);const cs=[...new Set([dono,...camsPoly(p),...pc.map(x=>x.cam)])].filter(Boolean);
+  const chip=c=>{const x=pc.find(y=>y.cam===c);return `<button class="dschip${c===meu?' on':''}" data-dsc="${esc(c)}" style="border-left:6px solid ${camCor(c)}">${esc(camCurto(c))}${c===dono?' (meu)':''}<small class="mut"> ${x?x.lista.length+' am. · '+fmt(x.media,3):'—'}</small></button>`;};
+  return `<div class="card op" style="border-left:8px solid ${camCor(meu)}"><div class="opbar"><h2 style="margin:0">🧪 Densidade · ${esc(camCurto(meu))}</h2><span style="margin-left:auto;text-align:right">${l.length?`<span class="mut" style="font-size:13px">média de ${l.length} amostra${l.length>1?'s':''}</span><br><b class="dsmed">${fmt(m,3)}</b> <span class="mut">g/cm³</span>`:'<span class="mut">nenhuma amostra ainda</span>'}</span></div>
+  ${cs.length>1?`<div class="mut" style="margin-top:8px;font-size:13px">Amostras de qual caminhão?</div><div class="dsl" style="margin-top:4px">${cs.map(chip).join('')}</div>`:''}
+  ${meu!==dono?`<div class="hint" style="margin:8px 0 0">Mostrando as amostras do <b>${esc(camCurto(meu))}</b> (não é o seu caminhão). <button class="btn sm" data-dsc="${esc(dono)}">Voltar ao ${esc(camCurto(dono))}</button></div>`:''}
   ${l.length?`<div class="dsg"><span></span>${DS_T.map(t=>`<span class="mut">${t[1]}</span>`).join('')}<span></span>${l.map((a,i)=>`<b>${i+1}ª ${new Date(a.ts).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})}${a.furo?`<small class="mut"> furo ${esc(a.furo)}</small>`:''}${i>3?'<small class="mut"> (fora da planilha)</small>':''}</b>${DS_T.map(([k])=>a[k]!=null?`<button class="dsc on" data-dsl="${a.id}|${k}"><span class="dsv">${fmt(a[k],3)}</span>${a['g'+k.slice(1)]!=null?`<small class="dsp">${fmt(a['g'+k.slice(1)],a['g'+k.slice(1)]%1?1:0)} g</small>`:''}</button>`:`<button class="dsc" data-dsl="${a.id}|${k}">+</button>`).join('')}<button class="dsc" data-ds="${a.id}" aria-label="Apagar amostra">✕</button><div class="dsft"><button class="btn sm" data-amf="${a.id}">📷 Foto da ${i+1}ª amostra</button><span class="dsth" data-amt="${a.id}"></span></div>`).join('')}</div>`:''}
-  <button class="btn pri" id="dsNova" style="width:100%;min-height:56px;font-size:19px;font-weight:800;margin-top:8px">+ Amostra de densidade (0 min)</button>
-  <p class="mut" style="margin:6px 0 0">Até 4 amostras por carregamento, cada uma com leitura de 0, 15 e 30 min (toque no + da linha). Vão para a aba Densidade da planilha Enaex; a média vai para o seu caminhão.</p></div>`;}
+  <button class="btn pri" id="dsNova" style="width:100%;min-height:56px;font-size:19px;font-weight:800;margin-top:8px;border-left:10px solid ${camCor(meu)}">+ Amostra do ${esc(camCurto(meu))} (0 min)</button>
+  <p class="mut" style="margin:6px 0 0">Cada amostra fica no caminhão escolhido acima. Escreva no copo o caminhão e o nº da amostra (ex.: ${esc(camCurto(meu))} · A${l.length+1}). Até 4 por carregamento, leitura de 0, 15 e 30 min (toque no + da linha). Vão para a aba Densidade da planilha Enaex no bloco do caminhão; a média vai para o caminhão.</p></div>`;}
 // planilha modelo: a aba "Densidade" tem 3 blocos (CARREG.1, 2 e 3), 4 amostras cada, peso do copo nas linhas 3/6/9/12, colunas 0/15/30 min
 const DS_BLOCO={'CARREG.1':['B','C','D'],'CARREG.2':['G','H','I'],'CARREG.3':['L','M','N']};
 const DS_LIN=[3,6,9,12];
@@ -3433,7 +3447,7 @@ function operNomeSheet(p,meu,depois){const atual=meuOper();const extras=operNome
   $('#onX').onclick=closeSheet;$('#onOk').onclick=()=>ok();$('#onN').onkeydown=e=>{if(e.key==='Enter')ok();};
   document.querySelectorAll('[data-on]').forEach(b=>b.onclick=()=>ok(b.dataset.on));$('#onEd').onclick=()=>operListaEditar(()=>operNomeSheet(p,meu,depois));}
 function tabOper(p){
-  const meu=(S.ui&&S.ui.meuCam)||'';const pr=projDe(p);
+  const meu=(S.ui&&S.ui.meuCam)||'';const pr=projDe(p);const dsC=dsVer||meu;
   const camChips=[...new Set([...CAMS,...camsPoly(p)])];
   if(!meu){
     $('#tabBox').innerHTML=`<div class="card op"><h2 style="margin-top:0">Qual é o seu caminhão?</h2><div class="opcams">${camChips.map(c=>`<button class="btn" data-oc="${esc(c)}" style="border-left:8px solid ${camCor(c)}">${esc(camCurto(c))}</button>`).join('')}</div><p class="mut">Fica guardado neste celular. Dá para trocar depois.</p></div>`;
@@ -3456,7 +3470,7 @@ function tabOper(p){
   <div class="kpis" style="margin-top:8px"><div class="kpi"><b>${meus.length}</b><span>furos meus</span></div><div class="kpi"><b>${fmt(kgMeu)}</b><span>kg meus</span></div></div>
   </div>
   <div class="card op" style="padding:8px"><div class="opbar" style="margin-bottom:6px"><b>Croqui</b><span class="mut" style="margin-left:8px">toque no furo para lançar</span><button class="btn sm" id="opMT" style="margin-left:auto">${S.ui&&S.ui.opMapOff?'Mostrar ▾':'Esconder ▴'}</button></div>${S.ui&&S.ui.opMapOff?'':operMapaHTML(p,meu)}</div>
-  ${amostrasHTML(p,meu)}
+  ${amostrasHTML(p,dsC,meu)}
   <button class="btn ${operAdd?'pri':''}" id="opAdd" style="width:100%;min-height:58px;font-size:19px;font-weight:800;margin:0 0 8px;border:2px dashed #ffd43b">${operAdd?'👆 Toque no croqui onde fica o furo':'+ Furo extra do operador (XO)'}</button>
   ${operAdd?`<div class="btns" style="margin:0 0 8px"><button class="btn" id="opAddJa" style="flex:1;min-height:52px">Pôr ao lado do último furo</button><button class="btn" id="opAddX" style="flex:1;min-height:52px">Cancelar</button></div>`:''}
   <div class="opbwrap"><div class="opbusca" id="opBusca"><span aria-hidden="true">🔍</span><input id="opBq" type="text" inputmode="${(S.ui&&S.ui.opBqTxt)?'text':'numeric'}" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Achar furo nº" value="${esc(operBusca)}" aria-label="Buscar furo pelo número"><button class="btn sm" id="opBqK" title="Trocar teclado">${(S.ui&&S.ui.opBqTxt)?'123':'ABC'}</button><button class="btn sm" id="opBqX" aria-label="Limpar busca" ${operBusca?'':'hidden'}>✕</button></div>
@@ -3466,13 +3480,14 @@ function tabOper(p){
   <div id="opList">${lista.map(linha).join('')||'<p class="mut" style="padding:10px">Nada aqui.</p>'}</div>
   <p class="mut" style="margin:8px 4px">Digite e passe para o próximo: salva sozinho. Com a carga preenchida o furo fica <b>carregado</b> pelo ${esc(camCurto(meu))}. ⋯ = repasse e outros dados.</p></div>`;
   operSujo=false;
-  $('#opCam').onclick=()=>{S.ui=Object.assign(S.ui||{},{meuCam:''});save();tabOper(p);};
+  $('#opCam').onclick=()=>{dsVer=null;S.ui=Object.assign(S.ui||{},{meuCam:''});save();tabOper(p);};
   $('#opNome').onclick=()=>operNomeSheet(p,meu,()=>tabOper(p));
   opStBind(p,meu);
   if($('#opPol'))$('#opPol').onchange=e=>{S.cur=e.target.value;save();renderPoly();};
   document.querySelectorAll('#opF button').forEach(b=>b.onclick=()=>{operFiltro=b.dataset.f;tabOper(p);});
-  $('#dsNova').onclick=()=>amostraNova(p,meu,()=>tabOper(p));
-  document.querySelectorAll('[data-dsl]').forEach(b=>b.onclick=()=>{const [id,k]=b.dataset.dsl.split('|');amostraNova(p,meu,()=>tabOper(p),id,k);});
+  $('#dsNova').onclick=()=>amostraNova(p,dsC,()=>tabOper(p));
+  document.querySelectorAll('[data-dsl]').forEach(b=>b.onclick=()=>{const [id,k]=b.dataset.dsl.split('|');amostraNova(p,dsC,()=>tabOper(p),id,k);});
+  document.querySelectorAll('[data-dsc]').forEach(b=>b.onclick=()=>{const c=b.dataset.dsc;dsVer=c===meu?null:c;tabOper(p);const e=$('#dsNova');if(e)e.closest('.card').scrollIntoView({block:'start'});});
   document.querySelectorAll('[data-amf]').forEach(b=>b.onclick=()=>amFotoNova(p,b.dataset.amf));amFotosPinta(p);
   $('#opMT').onclick=()=>{S.ui=Object.assign(S.ui||{},{opMapOff:!(S.ui&&S.ui.opMapOff)});save();tabOper(p);};
   const vaiFuro=i=>{let row=document.querySelector(`.opl[data-i="${i}"]`);if(!row){operFiltro='todos';tabOper(p);row=document.querySelector(`.opl[data-i="${i}"]`);}if(!row)return;row.scrollIntoView({block:'center',behavior:'smooth'});row.classList.add('flash');setTimeout(()=>row.classList.remove('flash'),1200);setTimeout(()=>{const inp=document.querySelector(`.opl[data-i="${i}"] [data-k="kg"]`);if(inp)inp.focus({preventScroll:true});},350);operMapaMarca(i);};

@@ -182,6 +182,28 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
     await page.waitForSelector('.tabs button[data-t="oper"].on');
     v.semErro('#operador');
   });
+  await passo('amostras de densidade separadas por caminhão', async () => {
+    const r = await page.evaluate(async () => {
+      const p = cur(); S.ui = Object.assign(S.ui || {}, { meuCam: 'C1', meuOper: 'TESTE' }); dsVer = null; tab = 'oper'; renderPoly();
+      // o celular é do C1, mas lança amostra no C2 tocando no chip
+      p.holes[25].status = 'carregado'; p.holes[25].ts = Date.now(); p.holes[25].decks = [{ prod: 'Emulsão', kg: 90, cam: 'C2' }]; tabOper(p);
+      const chip = document.querySelector('[data-dsc="C2"]'); if (!chip) return 'sem chip C2';
+      chip.click();
+      document.querySelector('#dsNova').click(); document.querySelector('#dsV').value = '600'; document.querySelector('#dsOk').click();
+      document.querySelector('[data-dsc="C1"]').click();
+      document.querySelector('#dsNova').click(); document.querySelector('#dsV').value = '620'; document.querySelector('#dsOk').click();
+      const pc = dsPorCam(p).map(x => x.cam + ':' + x.lista.length);
+      // troca a amostra do C1 para o C2
+      const idC1 = amostras(p, 'C1')[0].id; amostraNova(p, 'C1', () => tabOper(p), idC1, 'v');
+      const mv = document.querySelector('[data-dsmv="C2"]'); if (!mv) return 'sem trocar caminhão'; mv.click();
+      const w = wppTexto(p, { data: today(), escopo: 'tudo', status: 'Carregando', detNomes: {} }, wppDados(p, { data: today(), escopo: 'tudo' }));
+      return { pc, depois: dsPorCam(p).map(x => x.cam + ':' + x.lista.length), dC2: p.cams.C2.dens, dC1: p.cams.C1.dens, wpp: /Densidade \(copo\)/.test(w) && /C2 - média/.test(w) };
+    });
+    confere(r && r.pc && r.pc.join() === 'C2:1,C1:1', 'amostras por caminhão: ' + JSON.stringify(r));
+    confere(r.depois.join() === 'C2:2' && r.dC1 == null && r.dC2 > 1, 'trocar caminhão: ' + JSON.stringify(r));
+    confere(r.wpp, 'WhatsApp sem densidade por caminhão');
+    v.semErro('densidade por caminhão');
+  });
   await passo('link direto #medicao abre a aba Medição', async () => {
     await page.goto(BASE + '/carregamento-campo.html#medicao');
     await page.reload();
