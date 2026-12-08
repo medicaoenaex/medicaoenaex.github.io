@@ -526,7 +526,7 @@ const LEG=[{k:'adicional',l:'Adicional',c:'#18a33a',ring:1},{k:'nao_furado',l:'N
   {k:'perdido',l:'Perdido',c:'#e3322b'},{k:'nao_carregado',l:'Não carregado',c:'#f28a1d'},{k:'deck1',l:'Furos de 1 deck',cu:'1 deck',c:'#8a6542',dk:1},{k:'deck2',l:'Furos de 2 decks',cu:'2 decks',c:'#57391f',dk:2},{k:'deck3',l:'Furos de 3 decks',cu:'3 decks',c:'#2b1a0c',dk:3}];
 const LGK=Object.fromEntries(LEG.map(s=>[s.k,s]));
 const CONDS_OLD_OBS=c=>!LGK[c]; // condições antigas (obstruído, desmoronado…) vão para a observação do furo
-const txC=c=>/^#(f6d80b|23c8ea|ffd43b|fab005)$/i.test(c)?'#14202b':'#fff'; // número escuro em furo amarelo/ciano
+const txC=c=>/^#(f6d80b|23c8ea|ffd43b|fab005|f8f9fa)$/i.test(c)?'#14202b':'#fff'; // número escuro em furo amarelo/ciano
 const SITU={aberto:{n:'Em carregamento',c:'#0b5cad'},carregado:{n:'Carregamento concluído',c:'#1f9d55'},detonado:{n:'Detonado',c:'#5b6b7a'}};
 const CHK_PRE=['Área isolada e sinalizada','Acessos bloqueados e vigias posicionados','Furos inspecionados (profundidade e água)','Caminhões inspecionados e aterrados','Explosivos e acessórios conferidos com a NF','Rádio e EPIs conferidos','Condições do tempo verificadas (raios)'];
 const CHK_FIM=['Todos os furos lançados','Tampão conferido','Sobras de explosivo devolvidas','Acessórios conferidos (saldo zero)','Área limpa e embalagens recolhidas','Ligação conferida conforme o plano','Área entregue ao blaster'];
@@ -1182,7 +1182,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-08.8';
+const APP_VER='2026-12-08.9';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -3636,8 +3636,10 @@ function medCor(p,h){if(h.status==='perdido')return LGK.perdido.c;const f=legFil
 // furo com mais de uma condição: pizza com uma fatia de cada cor
 function fatias(cx,cy,r,cs){if(cs.length<2)return'';const n=cs.length;return cs.map((c,k)=>{const a0=-Math.PI/2+k*2*Math.PI/n,a1=a0+2*Math.PI/n;
   return`<path d="M${cx} ${cy}L${cx+r*Math.cos(a0)} ${cy+r*Math.sin(a0)}A${r} ${r} 0 0 1 ${cx+r*Math.cos(a1)} ${cy+r*Math.sin(a1)}Z" fill="${c}" pointer-events="none"/>`;}).join('');}
-function medFuroSVG(p,g,h,i,pre){const r=g.r,cx=g.X(h.x),cy=g.Y(h.y),c=medCor(p,h),fs=h.status==='perdido'?[]:legFills(h),bx=fs.length&&h.status!=='perdido'&&medBaixa(p,h);
-  return`<g class="opd" data-${pre}="${i}"${medLeg&&!temLeg(h,medLeg)?' opacity="0.2"':''}>${ibgRing(h,cx,cy,r)}${temLeg(h,'adicional')?`<circle cx="${cx}" cy="${cy}" r="${r*1.32}" fill="none" stroke="${LGK.adicional.c}" stroke-width="${r*0.24}" pointer-events="none"/>`:''}<circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" stroke="${bx?MEDC.baixa:'rgba(0,0,0,.55)'}" stroke-width="${r*(bx?0.3:0.1)}"/>${fatias(cx,cy,r*0.95,fs)}${perdX(h,cx,cy,r)}<text x="${cx}" y="${cy+r*0.3}" text-anchor="middle" font-size="${r*0.8}" fill="${fs.length>1?'#fff':txC(c)}" ${fs.length>1?`stroke="rgba(0,0,0,.6)" stroke-width="${r*0.1}" paint-order="stroke" `:''}font-weight="700" pointer-events="none">${esc(numFuro(h))}</text></g>`;}
+// na tela, "falta medir" é branco cheio com borda escura (o cinza parecia furo apagado/transparente em cima da foto e do fundo escuro); no PDF continua MEDC.falta
+const MED_FALTA_TELA='#f8f9fa';
+function medFuroSVG(p,g,h,i,pre){const r=g.r,cx=g.X(h.x),cy=g.Y(h.y),c0=medCor(p,h),falta=c0===MEDC.falta,c=falta?MED_FALTA_TELA:c0,fs=h.status==='perdido'?[]:legFills(h),bx=fs.length&&h.status!=='perdido'&&medBaixa(p,h),tc=fs.length>1?'#fff':txC(c),tw=tc==='#fff';
+  return`<g class="opd" data-${pre}="${i}"${medLeg&&!temLeg(h,medLeg)?' opacity="0.3"':''}>${ibgRing(h,cx,cy,r)}${temLeg(h,'adicional')?`<circle cx="${cx}" cy="${cy}" r="${r*1.32}" fill="none" stroke="${LGK.adicional.c}" stroke-width="${r*0.24}" pointer-events="none"/>`:''}<circle cx="${cx}" cy="${cy}" r="${r*1.1}" fill="none" stroke="#fff" stroke-width="${r*0.14}" stroke-opacity="0.9" pointer-events="none"/><circle cx="${cx}" cy="${cy}" r="${r}" fill="${c}" stroke="${bx?MEDC.baixa:'#14202b'}" stroke-width="${r*(bx?0.3:falta?0.16:0.12)}"/>${fatias(cx,cy,r*0.95,fs)}${perdX(h,cx,cy,r)}<text x="${cx}" y="${cy+r*0.31}" text-anchor="middle" font-size="${r*0.86}" fill="${tc}" ${tw?`stroke="rgba(0,0,0,.7)" stroke-width="${r*0.12}" paint-order="stroke" `:''}font-weight="800" pointer-events="none">${esc(numFuro(h))}</text></g>`;}
 // furos do croqui (o mesmo desenho serve para o croqui grande e para o recorte em volta do furo no painel)
 function medFurosSVG(p,g,sel,pre){const r=g.r;let s='';
   if(g.useBg){const m=p.bg.m;s+=`<g transform="translate(${g.pad+g.off-g.minX} ${g.pad-g.minY})"><image href="${g.bgUrl}" width="${p.bg.w}" height="${p.bg.h}" transform="matrix(${m.join(' ')})" preserveAspectRatio="none" opacity="0.8"/></g>`;}
@@ -3698,7 +3700,7 @@ function tabMed(p){
   <div class="card op" style="padding:6px">
   <div class="mdbusca"><span aria-hidden="true">🔍</span><input id="mdBq" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" placeholder="Achar furo no croqui"><button class="btn sm" id="mdZm" aria-label="Afastar">−</button><button class="btn sm" id="mdZp" aria-label="Aproximar">+</button><button class="btn sm" id="mdZf" aria-label="Ver tudo">⤢</button></div>
   <div class="opmapw mdw" id="mdW"><svg id="mdMap" viewBox="0 0 ${g.W} ${g.H}" preserveAspectRatio="xMidYMid meet" style="width:${g.W*b}px;height:${g.H*b}px">${medFurosSVG(p,g,medSel,'mi')}</svg></div>
-  <div class="oplg"><span><i style="background:${MEDC.falta}"></i>Falta medir</span><span><i style="background:${MEDC.seco}"></i>Medido seco</span><span><i style="background:${MEDC.agua}"></i>Com água</span><span><i style="background:${MEDC.raso}"></i>Mais raso</span>${profMinFuro(p)?`<span><i style="background:${MEDC.baixa}"></i>Metragem baixa (&lt; ${fmt(profMinFuro(p).v,1)} m)</span>`:''}</div>
+  <div class="oplg"><span><i style="background:${MED_FALTA_TELA};box-shadow:inset 0 0 0 2px #14202b"></i>Falta medir</span><span><i style="background:${MEDC.seco}"></i>Medido seco</span><span><i style="background:${MEDC.agua}"></i>Com água</span><span><i style="background:${MEDC.raso}"></i>Mais raso</span>${profMinFuro(p)?`<span><i style="background:${MEDC.baixa}"></i>Metragem baixa (&lt; ${fmt(profMinFuro(p).v,1)} m)</span>`:''}</div>
   <button class="btn ${medAdd?'pri':''}" id="mdAdd" style="width:100%;min-height:52px;font-size:17px;font-weight:800;margin:6px 0 0;border:2px dashed #ffd43b">${medAdd?'👆 Toque no croqui onde fica o furo':'+ Furo adicional (EX)'}</button>
   ${medAdd?`<div class="btns" style="margin:6px 0 0"><button class="btn" id="mdAddX" style="flex:1;min-height:48px">Cancelar</button></div>`:''}${exclBotao(p,'mdExc')}
   <p class="mut" style="margin:6px 2px 0"><b>Toque no furo onde você está</b> para lançar profundidade, água, tampão e a condição. Toque numa cor da legenda (em cima) para destacar esses furos.</p></div>
@@ -3718,7 +3720,7 @@ function tabMed(p){
   document.querySelectorAll('#mdLg .lgc').forEach(x=>x.onclick=()=>{medLeg=medLeg===x.dataset.lg?null:x.dataset.lg;
     if(medListaOn){const sl=mw.scrollLeft,st=mw.scrollTop;tabMed(p);const m2=$('#mdW');if(m2){m2.scrollLeft=sl;m2.scrollTop=st;}return;}
     document.querySelectorAll('#mdLg .lgc').forEach(y=>{const on=y.dataset.lg===medLeg;y.classList.toggle('on',on);y.setAttribute('aria-pressed',on);});
-    sv.querySelectorAll('.opd').forEach(e=>{const h=p.holes[+e.dataset.mi];if(medLeg&&h&&!temLeg(h,medLeg))e.setAttribute('opacity','0.2');else e.removeAttribute('opacity');});
+    sv.querySelectorAll('.opd').forEach(e=>{const h=p.holes[+e.dataset.mi];if(medLeg&&h&&!temLeg(h,medLeg))e.setAttribute('opacity','0.3');else e.removeAttribute('opacity');});
     if(medLeg){const n=p.holes.filter(h=>temLeg(h,medLeg)).length;toast(LGK[medLeg].l+': '+n+' furo'+(n===1?'':'s')+(n?'':' — nada para destacar'));}});
   document.querySelectorAll('#mdF button').forEach(x=>x.onclick=()=>{medFiltro=x.dataset.f;tabMed(p);});
   document.querySelectorAll('[data-li]').forEach(x=>x.onclick=()=>{const i=+x.dataset.li;medMarca(p,i);medCentra(i);setTimeout(()=>medPainel(p,i),350);});
