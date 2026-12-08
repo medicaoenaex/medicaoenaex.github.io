@@ -337,6 +337,62 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
     await page.screenshot({ path: '/tmp/aviso-linha.png' });
     v.semErro('aviso limite operador');
   });
+  await passo('vários furos extras do operador (XO-1, XO-2, XO-3), nenhum em cima do outro', async () => {
+    await page.evaluate(() => { const p = cur(); p.holes = p.holes.filter(h => !/^(XO-|EX)/i.test(h.id)); save(); tab = 'oper'; operFiltro = 'todos'; operAdd = false; renderPoly(); });
+    await page.click('#opAdd'); await page.click('#opAddJa'); await page.waitForTimeout(150);
+    await page.click('#opAdd'); await page.click('#opAddJa'); await page.waitForTimeout(150);
+    await page.locator('[data-xo]').last().scrollIntoViewIfNeeded();
+    await page.locator('[data-xo]').last().click(); await page.waitForTimeout(150);
+    const r = await page.evaluate(() => { const xs = cur().holes.filter(ehExtraOp); const perto = xs.some((a, i) => cur().holes.some(b => b !== a && Math.hypot(a.x - b.x, a.y - b.y) < 0.5)); return { ids: xs.map(h => h.id).join(), perto, linhas: document.querySelectorAll('.opl .opadd').length, sujo: Object.keys(SY().df).filter(k => /XO-/.test(k)).length }; });
+    confere(r.ids === 'XO-1,XO-2,XO-3', 'extras: ' + JSON.stringify(r));
+    confere(!r.perto, 'extra caiu em cima de outro furo: ' + JSON.stringify(r));
+    confere(r.linhas >= 3 && r.sujo === 3, 'extras não aparecem na lista ou não vão para a equipe: ' + JSON.stringify(r));
+    v.semErro('vários extras operador');
+  });
+  await passo('furo adicional na Medição (EX) tocando no croqui, vários seguidos', async () => {
+    await page.evaluate(() => { tab = 'med'; medAdd = false; renderPoly(); });
+    for (const fx of [0.3, 0.3, 0.6]) {
+      await page.click('#mdAdd');
+      const b = await page.locator('#mdW').boundingBox();
+      await page.mouse.click(b.x + b.width * fx, b.y + b.height * 0.5);
+      await page.waitForSelector('#mmX'); await page.click('#mmX'); await page.waitForTimeout(150);
+    }
+    const r = await page.evaluate(() => { const ex = cur().holes.filter(h => /^EX\d+$/.test(h.id)); return { ids: ex.map(h => h.id).join(), obs: ex.every(h => /medição/.test(h.obs)), perto: ex.some(a => cur().holes.some(b => b !== a && Math.hypot(a.x - b.x, a.y - b.y) < 0.5)) }; });
+    confere(r.ids === 'EX1,EX2,EX3' && r.obs, 'extras da medição: ' + JSON.stringify(r));
+    confere(!r.perto, 'extra da medição em cima de outro: ' + JSON.stringify(r));
+    await page.evaluate(() => { tab = 'oper'; renderPoly(); });
+    const n = await page.$$eval('.opl .opadd', e => e.filter(x => /medição/i.test(x.textContent)).length);
+    confere(n === 3, 'extras da medição não aparecem no Operador: ' + n);
+    await page.screenshot({ path: '/tmp/extras-operador.png' });
+    v.semErro('extra na medição');
+  });
+  await passo('🗑 excluir furo (extra e do projeto), sai dos totais, aparece no WhatsApp e restaura', async () => {
+    const n0 = await page.evaluate(() => { tab = 'oper'; renderPoly(); return cur().holes.length; });
+    // operador: ⋯ do XO-2 → excluir
+    await page.evaluate(() => { const p = cur(); operMais(p, p.holes.findIndex(h => h.id === 'XO-2'), 'C1'); });
+    await page.click('#omDel'); await page.click('#cOk'); await page.waitForTimeout(150);
+    // medição: painel do furo 5 do projeto → excluir
+    await page.evaluate(() => { tab = 'med'; renderPoly(); medPainel(cur(), 5); });
+    const id5 = await page.evaluate(() => cur().holes[5].id);
+    await page.click('#mmDel'); await page.click('#cOk'); await page.waitForTimeout(150);
+    const r = await page.evaluate(() => { const p = cur(); const w = wppTexto(p, { data: today(), escopo: 'tudo', status: 'Carregando', detNomes: {} }, wppDados(p, { data: today(), escopo: 'tudo' })); return { n: p.holes.length, ex: Object.keys(p.excl || {}).sort().join(), wpp: (w.match(/Furos excluídos[^\n]*/) || [''])[0], btn: !!document.querySelector('#mdExc'), mud: mudancas(p.id, polyDoc(p)).filter(m => m[0] === 'excl' || m[0] === 'holes').length }; });
+    confere(r.n === n0 - 2 && r.ex.includes('XO-2') && r.ex.includes(id5), 'excluir: ' + JSON.stringify(r));
+    confere(/XO-2/.test(r.wpp) && r.btn, 'WhatsApp/botão: ' + JSON.stringify(r));
+    confere(r.mud >= 2, 'exclusão não vai para a equipe: ' + JSON.stringify(r));
+    // próximo extra do operador não reaproveita o número excluído
+    const novo = await page.evaluate(() => extraProxId(cur(), 'XO-'));
+    confere(novo === 'XO-4', 'número reaproveitado: ' + novo);
+    // PDF com excluídos não quebra
+    await page.evaluate(async () => { await croquiPdf(cur(), 'A4', 'status'); });
+    // restaurar
+    await page.click('#mdExc'); await page.click(`[data-rest="${id5}"]`); await page.waitForTimeout(150);
+    const r2 = await page.evaluate(id => ({ n: cur().holes.length, volta: cur().holes.some(h => h.id === id), ex: Object.keys(cur().excl || {}).join() }), id5);
+    confere(r2.n === n0 - 1 && r2.volta && r2.ex === 'XO-2', 'restaurar: ' + JSON.stringify(r2));
+    // outro celular recebe a exclusão
+    const r3 = await page.evaluate(() => { const p = cur(); const doc = polyDoc(p); doc.excl = Object.assign({}, doc.excl, { [p.holes[7].id]: { h: {}, ts: Date.now() } }); doc.holes = doc.holes.filter(g => g.id !== p.holes[7].id); const id = p.holes[7].id; const dp = SY().dp; delete dp[p.id]; aplicarRemoto({ polys: [{ id: p.id, doc }] }); return cur().holes.some(h => h.id === id); });
+    confere(!r3, 'exclusão de outro celular não chegou');
+    v.semErro('excluir furo');
+  });
   await passo('link direto #medicao abre a aba Medição', async () => {
     await page.goto(BASE + '/carregamento-campo.html#medicao');
     await page.reload();
