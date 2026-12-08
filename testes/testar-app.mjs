@@ -197,6 +197,39 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
     v.semErro('planilha');
   });
 
+  await passo('🏁 Fechar desmonte: confere tudo, toque no furo volta, Gerar os 3 sai PDF, planilha e WhatsApp', async () => {
+    await page.evaluate(() => { closeSheet(); const p = cur(); p.holes[3].tampao = null; p.holes[4].decks = [{ prod: 'X', kg: 90 }]; p.holes[4].caminhao = null; delete p.fech; save(); });
+    await page.click('#hdrBtn');
+    await page.waitForSelector('#mFech');
+    await page.click('#mFech');
+    await page.waitForSelector('#feTudo');
+    const txt = await page.$eval('#sheet', el => el.innerText);
+    confere(/sem tampão: 1/.test(txt) && /sem caminhão: 1/.test(txt) && /Amostras de densidade faltando/.test(txt) && /Pendentes/.test(txt), 'conferência incompleta: ' + txt.slice(0, 400));
+    // toca num furo: abre o furo; ao fechar o furo volta para o fechamento
+    await page.click('#sheet [data-fe]');
+    await page.waitForSelector('#hSave');
+    await page.evaluate(() => closeSheet());
+    await page.waitForSelector('#feTudo');
+    await page.evaluate(() => { window.entregarArquivo = async (b, nome) => { if (/\.xlsx$/.test(nome)) fechPlanOk(); window.__arquivos.push([nome, b.size]); }; });
+    const antes = await page.evaluate(() => window.__arquivos.length);
+    await page.click('#feTudo');
+    await page.waitForSelector('#mdOld', { timeout: 60000 });
+    await page.click('#mdOld');
+    await page.waitForSelector('#wpTx', { timeout: 60000 });
+    const r = await page.evaluate(a => ({ arq: window.__arquivos.slice(a).map(x => x[0]), fech: Object.keys(cur().fech || {}).sort().join(',') }), antes);
+    confere(r.arq.some(n => /\.pdf$/.test(n)) && r.arq.some(n => /\.xlsx$/.test(n)) && r.fech === 'pdf,plan,wpp', 'não saiu tudo: ' + JSON.stringify(r));
+    await page.click('#wpX');
+    await page.waitForSelector('#feTudo');
+    confere((await page.$eval('#sheet', el => el.innerText)).match(/✔/g).length >= 3, 'faltou ✔ nos 3');
+    await page.click('#feX');
+    await page.waitForTimeout(200);
+    confere(await page.evaluate(() => document.querySelector('#sheet').classList.contains('hidden') && !fech), 'fechamento não fechou');
+    // Liberação tem o botão
+    await page.click('.tabs button[data-t="liber"]');
+    await page.waitForSelector('#tabBox [data-fech]');
+    v.semErro('fechar desmonte');
+  });
+
   await passo('link direto #operador abre a aba Operador', async () => {
     await page.goto(BASE + '/carregamento-campo.html#operador');
     await page.reload();
