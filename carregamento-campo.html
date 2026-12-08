@@ -954,7 +954,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-08.2';
+const APP_VER='2026-12-08.3';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -1395,11 +1395,11 @@ function renderPoly(){setTimeout(()=>{try{raioChecar(cur());}catch(e){}},0);
   const rpK=p.id+'|'+tab,rpY=rpK===rpUlt?scrollY:null;rpUlt=rpK;if(rpY!=null){const a=$('#app');if(a)a.style.minHeight=a.offsetHeight+'px';}
   $('#ttl').textContent=`POL ${p.pol} · ${p.mina}`;if(tab!=='mapa'&&gpsOn)gpsStop();
   const h=$('#hdrBtn');h.style.display='';h.textContent='⋯';h.onclick=polyMenu;
-  const tabs=[['mapa','Mapa'],['oper','👷 Operador'],['med','📏 Medição'],['cart','🧨 Cartuchos'],['lista','Lista'],['conf','Projeto x Exec.'],['tempo','Temporização'],['resumo','Caminhões e consumo'],['liber','Liberação'],['pos','Pós-fogo'],['relatorio','Relatório']];
+  const tabs=[['mapa','Mapa'],['oper','👷 Operador'],['med','📏 Medição'],['cart','🧨 Cartuchos'],['cons','📊 Consumo'],['lista','Lista'],['conf','Projeto x Exec.'],['tempo','Temporização'],['resumo','Caminhões e consumo'],['liber','Liberação'],['pos','Pós-fogo'],['relatorio','Relatório']];
   let html=`${tab==='oper'||tab==='med'?'':artBancada(p)}<div class="tabs">${tabs.map(t=>`<button data-t="${t[0]}" class="${tab===t[0]?'on':''}">${t[1]}</button>`).join('')}</div><div id="planWBox"></div><div id="envBar"></div><div id="tabBox"></div>`;
   $('#app').innerHTML=html;planWBarra();
   document.querySelectorAll('.tabs button').forEach(b=>b.onclick=()=>{tab=b.dataset.t;renderPoly();});
-  ({mapa:tabMapa,oper:tabOper,med:tabMed,cart:tabCart,lista:tabLista,conf:tabConf,tempo:tabTempo,resumo:tabResumo,liber:tabLiber,pos:tabPos,relatorio:tabRelatorio})[tab](p);
+  ({mapa:tabMapa,oper:tabOper,med:tabMed,cart:tabCart,cons:tabCons,lista:tabLista,conf:tabConf,tempo:tabTempo,resumo:tabResumo,liber:tabLiber,pos:tabPos,relatorio:tabRelatorio})[tab](p);
   if(rpY!=null){$('#app').style.minHeight='';if(Math.abs(scrollY-rpY)>1)scrollTo(0,rpY);}
   pendAtualiza();
 }
@@ -2540,6 +2540,59 @@ function tabCart(p){const c=ibgConsumo(p);const v=x=>x==null?'':String(x).replac
     inp.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();inp.blur();const all=[...document.querySelectorAll('[data-cq]')];const n=all[all.indexOf(inp)+1];if(n)n.focus();else tabCart(p);}};});
   document.querySelectorAll('[data-cx]').forEach(b=>b.onclick=()=>{const h=p.holes.find(x=>String(x.id)===b.dataset.cx);if(!h)return;ibgGrava(p,h,null,false);toast('Ibegel tirado do furo '+h.id);tabCart(p);});
   $('#cgW').onclick=async()=>{const t=ibgTextoWpp(p);try{await navigator.clipboard.writeText(t);toast('Copiado. Cole no WhatsApp');}catch(e){openSheet(`<h3>Consumo de cartuchos<button class="btn sm" onclick="closeSheet()">Fechar</button></h3><textarea style="width:100%;min-height:50vh">${esc(t)}</textarea>`);}};
+}
+
+/* ===== aba 📊 Consumo: painel ao vivo por caminhão (carregado x projeto dos mesmos furos, Ibegel, acessórios x paiol). Só soma e compara; o app não calcula carga ===== */
+function consumoDados(p){
+  const pr0=projDe(p);const carg=h=>h.status==='carregado'||holeKg(h)>0;const ativo=h=>h.status!=='perdido'&&h.status!=='nao';
+  const C={},nv=c=>C[c]=C[c]||{c,furos:0,kg:0,kgCP:0,kgP:0,semP:0,ibg:0,ibgF:0,booster:0,brinel:0,det:0};
+  const T={furos:0,kg:0,kgCP:0,kgP:0,semP:0,ibg:0,ibgF:0,booster:0,brinel:0,det:{},ativos:0,pend:0,kgPend:0,kgPTot:0,boosterP:0,brinelP:0,detP:0};
+  p.holes.forEach(h=>{if(!ativo(h)&&!(holeKg(h)>0))return;const kp=ativo(h)?kgProj(p,h):null;const pr=projDe(p,h);
+    if(ativo(h)){T.ativos++;if(kp!=null)T.kgPTot+=kp;}
+    if(!carg(h)){if(ativo(h)){T.pend++;if(kp!=null)T.kgPend+=kp;}return;}
+    const kgH=holeKg(h),cs=camsDoFuro(h);const lista=cs.length?cs:['Sem caminhão'];
+    T.furos++;T.kg+=kgH;if(kp!=null){T.kgCP+=kgH;T.kgP+=kp;}else T.semP++;
+    T.booster+=num(h.booster)||0;T.brinel+=num(h.brinel)||0;if(h.detTipo&&h.detQtd)T.det[h.detTipo]=(T.det[h.detTipo]||0)+h.detQtd;
+    if(pr.booster!=null)T.boosterP+=pr.booster;if(pr.brinel!=null)T.brinelP+=pr.brinel;if(pr.detQtd)T.detP+=pr.detQtd;
+    const ib=temLeg(h,'ibegel');if(ib){T.ibgF++;T.ibg+=num(h.ibg)||0;}
+    lista.forEach((c,i)=>{const o=nv(c);const k=cs.length?kgDoCam(h,c):kgH;const fr=kgH>0?k/kgH:1/lista.length;
+      o.furos++;o.kg+=k;if(kp!=null){o.kgCP+=k;o.kgP+=kp*fr;}else o.semP++;
+      if(i===0){o.booster+=num(h.booster)||0;o.brinel+=num(h.brinel)||0;o.det+=(h.detTipo&&num(h.detQtd))||0;if(ib){o.ibgF++;o.ibg+=num(h.ibg)||0;}}});});
+  Object.keys(p.cams||{}).forEach(c=>{if(c&&c!=='Sem caminhão')nv(c);});
+  const dif=(e,pp)=>{if(!(pp>0))return null;const d=(e-pp)/pp*100;return{d,c:d<-pr0.tolKg?'abaixo':d>pr0.tolKg?'acima':'ok'};};
+  const cams=Object.values(C).sort((a,b)=>(a.c==='Sem caminhão')-(b.c==='Sem caminhão')||b.kg-a.kg||String(a.c).localeCompare(b.c));
+  cams.forEach(o=>{o.dif=dif(o.kgCP,o.kgP);o.nf=camDif(p,o.c,o.kg);o.op=((p.cams||{})[o.c]||{}).op||null;});
+  T.dif=dif(T.kgCP,T.kgP);T.ac=acessRows(p,{booster:T.booster,brinel:T.brinel,det:T.det});T.ibgKg=num(pr0.ibgKg);
+  return{cams,T};}
+function consDifTxt(x){return x?`${x.d>=0?'+':''}${fmt(x.d,1)}%`:'–';}
+function consTextoWpp(p){const{cams,T}=consumoDados(p);const L=[`📊 *Consumo ao vivo – POL ${p.pol}*`,`${brDate(p.data)}${p.mina?' | Mina: '+p.mina:''} | ${hm(Date.now())}`,'',
+  `• Furos carregados: ${T.furos} de ${T.ativos} (faltam ${T.pend})`,`• Carregado: ${fmt(T.kg)} kg | Projeto desses furos: ${T.kgP?fmt(T.kgP)+' kg ('+consDifTxt(T.dif)+')':'–'}`];
+  if(T.kgPTot)L.push(`• Projeto do polígono: ${fmt(T.kgPTot)} kg | falta carregar ~${fmt(T.kgPend)} kg`);
+  if(T.ibgF)L.push(`• Ibegel: ${fmt(T.ibg)} cartuchos em ${nf(T.ibgF)}${T.ibgKg?` (${fmt(T.ibg*T.ibgKg,1)} kg)`:''}`);
+  L.push(`• Booster ${fmt(T.booster)}${T.boosterP?' (proj. '+fmt(T.boosterP)+')':''} | Brinel ${fmt(T.brinel)}${T.brinelP?' (proj. '+fmt(T.brinelP)+')':''}${Object.keys(T.det).length?' | '+Object.entries(T.det).map(([k,v])=>`${k} ${fmt(v)}`).join(' | '):''}`);
+  if(cams.length){L.push('','🚛 *Por caminhão*');cams.forEach(o=>L.push(`• ${o.c}: ${fmt(o.kg)} kg em ${nf(o.furos)}${o.kgP?` | proj. ${fmt(o.kgP)} kg (${consDifTxt(o.dif)}${o.dif&&o.dif.c!=='ok'?' ⚠️':''})`:''}${o.ibg?` | Ibegel ${fmt(o.ibg)} cart.`:''}${o.nf?` | NF x lançado ${o.nf.txt}${o.nf.ok?' ✔':' ⚠️'}`:''}`));}
+  const sal=T.ac.filter(a=>a.saldo!=null);if(sal.length){L.push('','📦 *Paiol (retirado − aplicado − devolvido)*');sal.forEach(a=>L.push(`• ${a.n}: saldo ${fmt(a.saldo)}${a.saldo===0?' ✔':' ⚠️'}`));}
+  return L.join('\n');}
+function tabCons(p){const{cams,T}=consumoDados(p);const cor=x=>x?DV[x.c].c:'var(--mut)';
+  const pct=T.ativos?Math.round(T.furos/T.ativos*100):0;
+  const difB=x=>x?`<b style="color:${cor(x)}">${consDifTxt(x)}</b>`:'<span class="mut">–</span>';
+  const prjL=(v,pv)=>pv?`${fmt(v)} <small class="mut">/ ${fmt(pv)}</small>`:fmt(v);
+  $('#tabBox').innerHTML=`<p class="mut" style="margin:0 0 8px">🟢 Ao vivo: atualiza sozinho com o que a equipe lança. Atualizado às ${hm(Date.now())}. Projeto = soma da carga programada dos mesmos furos carregados (o app não calcula carga).</p>
+  <div class="kpis"><div class="kpi"><b>${T.furos}/${T.ativos}</b><span>furos carregados (${pct}%) · faltam ${T.pend}</span></div>
+   <div class="kpi"><b>${fmt(T.kg)}</b><span>kg carregados</span></div>
+   <div class="kpi" style="${T.dif&&T.dif.c!=='ok'?'outline:3px solid '+cor(T.dif):''}"><b>${T.kgP?fmt(T.kgP):'–'}</b><span>kg do projeto nesses furos ${T.dif?'· '+difB(T.dif):''}${T.semP?` · ${T.semP} sem projeto`:''}</span></div>
+   <div class="kpi"><b>${T.kgPTot?fmt(T.kgPTot):'–'}</b><span>kg do projeto no polígono${T.kgPTot?` · falta ~${fmt(T.kgPend)}`:''}</span></div>
+   <div class="kpi"><b>${fmt(T.ibg)}</b><span>cartuchos de Ibegel em ${nf(T.ibgF)}${T.ibgKg?` · ${fmt(T.ibg*T.ibgKg,1)} kg`:''}</span></div></div>
+  <div class="card" style="margin-top:12px"><h2>🚛 Por caminhão</h2>${cams.length?`<div style="overflow:auto"><table id="csTab"><thead><tr><th>Caminhão</th><th class="n">Furos</th><th class="n">Carregado (kg)</th><th class="n">Projeto (kg)</th><th class="n">Dif.</th><th class="n">Ibegel</th><th class="n">Booster</th><th class="n">Brinel</th><th class="n">Det.</th></tr></thead><tbody>
+   ${cams.map(o=>`<tr data-cs="${esc(o.c)}"><td><i class="dot" style="background:${camCor(o.c==='Sem caminhão'?'':o.c)}"></i><b>${esc(o.c)}</b>${o.op&&OPST[o.op.s]?` <small title="${esc(OPST[o.op.s].n)}">${OPST[o.op.s].i}</small>`:''}${o.nf?`<br><small style="color:${o.nf.ok?'var(--ok)':'var(--bad)'}">NF x lançado ${o.nf.txt}</small>`:''}</td><td class="n">${o.furos}</td><td class="n"><b>${fmt(o.kg)}</b></td><td class="n">${o.kgP?fmt(o.kgP):'–'}${o.semP?`<br><small class="mut">${o.semP} sem proj.</small>`:''}</td><td class="n">${difB(o.dif)}</td><td class="n">${o.ibg?fmt(o.ibg):o.ibgF?'<small class="mut">sem qtd.</small>':'–'}</td><td class="n">${fmt(o.booster)}</td><td class="n">${fmt(o.brinel)}</td><td class="n">${fmt(o.det)}</td></tr>`).join('')}</tbody>
+   <tfoot><tr><td><b>Total</b></td><td class="n"><b>${T.furos}</b></td><td class="n"><b>${fmt(T.kg)}</b></td><td class="n"><b>${T.kgP?fmt(T.kgP):'–'}</b></td><td class="n">${difB(T.dif)}</td><td class="n"><b>${fmt(T.ibg)}</b></td><td class="n"><b>${prjL(T.booster,T.boosterP)}</b></td><td class="n"><b>${prjL(T.brinel,T.brinelP)}</b></td><td class="n"><b>${prjL(Object.values(T.det).reduce((a,b)=>a+b,0),T.detP)}</b></td></tr></tfoot></table></div>
+   <p class="mut" style="margin:6px 0 0">Dif. fora de ±${fmt(projDe(p).tolKg,0)}% fica em laranja (abaixo) ou roxo (acima). Furo com 2 caminhões divide o projeto pelo kg de cada um. No total, Booster/Brinel/Det. mostram lançado / projeto.</p>`:'<p class="mut">Nenhum furo carregado ainda.</p>'}</div>
+  <div class="card" style="margin-top:12px"><h2>📦 Paiol x aplicado</h2>${T.ac.length?`<div style="overflow:auto"><table id="csAc"><thead><tr><th>Item</th><th class="n">Retirado</th><th class="n">Aplicado</th><th class="n">Devolvido</th><th class="n">Saldo</th></tr></thead><tbody>${T.ac.map(a=>`<tr><td>${esc(a.n)}</td><td class="n">${a.ret==null?'–':fmt(a.ret)}</td><td class="n">${fmt(a.apl)}</td><td class="n">${a.dev==null?'–':fmt(a.dev)}</td><td class="n">${a.saldo==null?'<span class="mut">–</span>':`<b style="color:${a.saldo===0?'var(--ok)':'var(--bad)'}">${fmt(a.saldo)} ${a.saldo===0?'✔':'⚠️'}</b>`}</td></tr>`).join('')}</tbody></table></div>`:'<p class="mut">Nada aplicado ainda.</p>'}
+   <div class="btns" style="margin-top:8px"><button class="btn sm" id="csRes">Lançar retirado / NF (Caminhões e consumo)</button><button class="btn sm" id="csCart">🧨 Cartuchos</button></div></div>
+  <button class="btn ok opgo" id="csW" style="margin-top:12px">📋 Copiar painel para o WhatsApp</button>`;
+  $('#csRes').onclick=()=>{tab='resumo';renderPoly();};$('#csCart').onclick=()=>{tab='cart';renderPoly();};
+  document.querySelectorAll('#csTab tr[data-cs]').forEach(tr=>tr.onclick=()=>{const c=tr.dataset.cs;if(c==='Sem caminhão')return;camAberto=c;tab='resumo';renderPoly();});
+  $('#csW').onclick=async()=>{const t=consTextoWpp(p);try{await navigator.clipboard.writeText(t);toast('Copiado. Cole no WhatsApp');}catch(e){openSheet(`<h3>Consumo ao vivo<button class="btn sm" onclick="closeSheet()">Fechar</button></h3><textarea style="width:100%;min-height:50vh">${esc(t)}</textarea>`);}};
 }
 
 /* ===== Painel geral (todos os polígonos) ===== */
