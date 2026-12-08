@@ -111,6 +111,27 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
     save(); renderPoly();
   });
   v.erros.splice(0);
+  await passo('aba 📊 Consumo: por caminhão carregado x projeto, Ibegel e paiol', async () => {
+    await page.evaluate(() => { const p = cur(); p.proj = Object.assign(p.proj || {}, { kg: 100 }); p.holes[1].decks[0].cam = 'C2';
+      p.holes[0].cond = ['ibegel']; p.holes[0].ibg = 4; p.acess = Object.assign(p.acess || {}, { Ibegel: { ret: 10, dev: 2 } }); save(); tab = 'cons'; renderPoly(); });
+    const r = await page.evaluate(() => { const { cams, T } = consumoDados(cur()); const c1 = cams.find(o => o.c === 'C1'), c2 = cams.find(o => o.c === 'C2');
+      return { t: [T.furos, T.kg, T.kgP, Math.round(T.dif.d * 10) / 10, T.ibg], c1: [c1.furos, c1.kg, c1.kgP, c1.ibg], c2: [c2.furos, c2.kg, c2.kgP], ibgSaldo: T.ac.find(a => a.n === 'Ibegel').saldo,
+        linhas: document.querySelectorAll('#csTab tbody tr').length, txt: document.querySelector('#tabBox').innerText, wpp: consTextoWpp(cur()) }; });
+    confere(JSON.stringify(r.t) === JSON.stringify([20, 1790, 2000, -10.5, 4]), 'total: ' + JSON.stringify(r.t));
+    confere(JSON.stringify(r.c1) === JSON.stringify([19, 1709, 1900, 4]), 'C1: ' + JSON.stringify(r.c1));
+    confere(JSON.stringify(r.c2) === JSON.stringify([1, 81, 100]), 'C2: ' + JSON.stringify(r.c2));
+    confere(r.ibgSaldo === 4, 'saldo Ibegel: ' + r.ibgSaldo);
+    confere(r.linhas === 2 && /-10,5%/.test(r.txt) && /Ao vivo/.test(r.txt), 'tela: ' + r.linhas + ' ' + r.txt.slice(0, 300));
+    confere(/C2: 81 kg em 1 furo/.test(r.wpp) && /Ibegel: saldo 4/.test(r.wpp), 'WhatsApp: ' + r.wpp);
+    await page.screenshot({ path: '/tmp/consumo.png', fullPage: true });
+    // ao vivo: dado novo da equipe redesenha a aba sozinho
+    await page.evaluate(() => { const p = cur(); p.holes[25].status = 'carregado'; p.holes[25].decks = [{ prod: 'Emulsão', kg: 100, cam: 'C2' }]; save(); refazPoly(); });
+    const fur = await page.$eval('#csTab tr[data-cs="C2"] td:nth-child(2)', e => e.textContent);
+    confere(fur === '2', 'não atualizou ao vivo: ' + fur);
+    await page.evaluate(() => { const p = cur(); p.proj.kg = null; p.holes[1].decks[0].cam = 'C1'; p.holes[0].cond = []; p.holes[0].ibg = null; delete p.acess.Ibegel;
+      p.holes[25].status = 'pendente'; p.holes[25].decks = []; save(); tab = 'mapa'; renderPoly(); });
+    v.semErro('aba consumo');
+  });
 
   const abas = await page.$$eval('.tabs button', bs => bs.map(b => [b.dataset.t, b.textContent.trim()]));
   await passo(`acha as ${abas.length} abas`, async () => confere(abas.length >= 10, 'abas: ' + abas.map(a => a[1]).join(', ')));
