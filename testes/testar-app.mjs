@@ -33,6 +33,11 @@ const passo = async (nome, fn, limite = 120000) => {
   catch (e) { clearTimeout(t); falhas.push(`${nome}: ${e.message.split('\n')[0]}`); console.log(`  ✘ ${nome}\n      ${e.message.split('\n').slice(0, 4).join('\n      ')}`); }
 };
 const confere = (cond, msg) => { if (!cond) throw new Error(msg); };
+// abas fixas (Mapa, Operador, Medição) estão na barra; as outras abrem pelo "☰ Mais"
+async function abreAba(page, t) {
+  if (await page.$(`.tabs button[data-t="${t}"]`)) return page.click(`.tabs button[data-t="${t}"]`);
+  await page.click('#tabMais'); await page.click(`[data-tm="${t}"]`);
+}
 
 // erros de JavaScript da página (falhar download de recurso externo não conta)
 function vigia(page) {
@@ -90,7 +95,7 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
     const st0 = await page.evaluate(() => JSON.stringify(ST));
     await page.click('#hdrBtn');
     await page.waitForSelector('.tmop[data-tema="claro"]');
-    for (const t of ['azul', 'claro', 'contraste', 'bancada', 'malha', 'detonacao', 'fogo']) {
+    for (const t of ['azul', 'claro', 'contraste', 'bancada', 'malha', 'detonacao', 'neon', 'fogo']) {
       await page.click(`.tmop[data-tema="${t}"]`);
       const r = await page.evaluate(() => ({ d: document.documentElement.dataset.tema || 'fogo', s: S.ui.tema, st: JSON.stringify(ST) }));
       confere(r.d === t && r.s === t && r.st === st0, `tema ${t}: ${JSON.stringify(r)}`);
@@ -180,11 +185,15 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
     v.semErro('aba pós-fogo');
   });
 
-  const abas = await page.$$eval('.tabs button', bs => bs.map(b => [b.dataset.t, b.textContent.trim()]));
-  await passo(`acha as ${abas.length} abas`, async () => confere(abas.length >= 10, 'abas: ' + abas.map(a => a[1]).join(', ')));
+  const abas = await page.evaluate(() => TABS);
+  await passo(`acha as ${abas.length} abas (Mapa, Operador e Medição fixas, resto no Mais)`, async () => {
+    confere(abas.length >= 10, 'abas: ' + abas.map(a => a[1]).join(', '));
+    const fixas = await page.$$eval('.tabs button[data-t]', bs => bs.map(b => b.dataset.t));
+    confere(['mapa', 'oper', 'med'].every(t => fixas.includes(t)) && fixas.length <= 4 && await page.$('#tabMais'), 'barra: ' + fixas.join(','));
+  });
   for (const [t, nome] of abas) {
     await passo(`aba ${nome}`, async () => {
-      await page.click(`.tabs button[data-t="${t}"]`);
+      await abreAba(page, t);
       await page.waitForTimeout(400);
       const tem = await page.$eval('#tabBox', el => el.innerHTML.length);
       confere(tem > 20, `a aba ${nome} ficou vazia`);
@@ -272,7 +281,7 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
     await page.waitForTimeout(200);
     confere(await page.evaluate(() => document.querySelector('#sheet').classList.contains('hidden') && !fech), 'fechamento não fechou');
     // Liberação tem o botão
-    await page.click('.tabs button[data-t="liber"]');
+    await abreAba(page, 'liber');
     await page.waitForSelector('#tabBox [data-fech]');
     v.semErro('fechar desmonte');
   });
@@ -439,8 +448,8 @@ await passo('usou o Carregamento com sinal, depois sem sinal: abre com o polígo
   await abreSemRede(ctx, 'carregamento-campo.html#operador', 'Carregamento de Campo', async page => {
     await page.waitForSelector('.tabs button[data-t="oper"].on', { timeout: 5000 });
     const v = vigia(page);
-    for (const t of await page.$$eval('.tabs button', bs => bs.map(b => b.dataset.t))) {
-      await page.click(`.tabs button[data-t="${t}"]`); await page.waitForTimeout(250);
+    for (const t of await page.evaluate(() => TABS.map(a => a[0]))) {
+      await abreAba(page, t); await page.waitForTimeout(250);
       v.semErro(`aba ${t} sem internet`);
     }
   });
