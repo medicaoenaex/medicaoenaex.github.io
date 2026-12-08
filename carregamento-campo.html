@@ -351,7 +351,7 @@ const densNum=v=>{let n=num(v);if(n==null)return null;if(n>100)n=n/1000;return M
 const densFora=n=>n!=null&&(n<0.5||n>1.6);
 const holeKg=h=>(h.decks||[]).reduce((s,d)=>s+(num(d.kg)||0),0);
 
-function closeSheet(){$('#sheet').classList.add('hidden');$('#sheet').innerHTML='';const f=closeSheet._f;closeSheet._f=null;if(f)f();}
+function closeSheet(){$('#sheet').classList.add('hidden');$('#sheet').innerHTML='';const f=closeSheet._f;closeSheet._f=null;if(f)f();if(typeof fech!=='undefined'&&fech)fechVolta();}
 function openSheet(html){closeSheet._f=null;const s=$('#sheet');s.innerHTML=`<div class="panel">${html}</div>`;s.classList.remove('hidden');s.onclick=e=>{if(e.target===s)closeSheet();};}
 function confirmBox(msg,ok,label='Confirmar'){openSheet(`<h3>Confirmar</h3><p>${esc(msg)}</p><div class="btns"><button class="btn" id="cNo">Cancelar</button><button class="btn pri" id="cOk">${esc(label)}</button></div>`);$('#cNo').onclick=closeSheet;$('#cOk').onclick=()=>{closeSheet();ok();};}
 async function copyText(t){try{await navigator.clipboard.writeText(t);toast('Copiado');}catch(e){const ta=document.createElement('textarea');ta.value=t;document.body.appendChild(ta);ta.select();let ok=false;try{ok=document.execCommand('copy');}catch(_){}ta.remove();toast(ok?'Copiado':'Selecione o texto e copie manualmente');}}
@@ -373,7 +373,9 @@ function loadExcel(){return excelP||(excelP=(async()=>{if(!window.ExcelJS)await 
 let jspdfP=null;
 function loadJsPdf(){return jspdfP||(jspdfP=(async()=>{if(!(window.jspdf&&window.jspdf.jsPDF))await loadScript(['lib/jspdf.umd.min.js','https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js']);return window.jspdf.jsPDF;})().catch(e=>{jspdfP=null;throw e;}));}
 // planilha pronta: mostra um botão para baixar (o toque da pessoa garante o download no computador; no celular dá para compartilhar)
+function fechPlanOk(){if(typeof fech==='undefined'||!fech||!fech.plan)return;fech.plan=false;const q=fechP();if(q){q.fech=Object.assign({},q.fech||{},{plan:Date.now()});markP(q.id);save();}fechVolta();}
 function entregarPlanilha(blob,nome){
+  fechPlanOk();
   const tipo='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet';const url=URL.createObjectURL(blob);
   const file=new File([blob],nome,{type:tipo});const celular=/Android|iPhone|iPad|iPod/i.test(navigator.userAgent);
   const podeComp=celular&&navigator.canShare&&(()=>{try{return navigator.canShare({files:[file]});}catch(e){return false;}})();
@@ -385,6 +387,7 @@ function entregarPlanilha(blob,nome){
   if(podeComp)$('#epSh').onclick=async()=>{try{await navigator.share({files:[file],title:nome});}catch(e){}};
 }
 async function entregarArquivo(blob,nome,tipo){
+  if(/\.xlsx$/i.test(nome))fechPlanOk();
   try{const file=new File([blob],nome,{type:tipo});if(navigator.canShare&&navigator.canShare({files:[file]})){await navigator.share({files:[file],title:nome});return true;}}catch(e){if(e&&e.name==='AbortError')return true;}
   try{const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=nome;document.body.appendChild(a);a.click();a.remove();toast('Arquivo gerado: '+nome);return true;}catch(e){toast('Este navegador bloqueou o download. Abra o app pelo link do GitHub.');return false;}
 }
@@ -473,7 +476,7 @@ function markAll(p){markP(p.id);p.holes.forEach(h=>markF(p.id,h.id));}
 function markDel(p){const y=SY();y.del=y.del||{};y.del[p.id]=polyDoc(p);y.dp[p.id]=Date.now();Object.keys(y.df).forEach(k=>{if(k.startsWith(p.id+'\u0001'))delete y.df[k];});if(y.fb)Object.keys(y.fb).forEach(k=>{if(k.startsWith(p.id+'\u0001'))delete y.fb[k];});syncLogo();}
 const GEO=['id','x','y','line','n','profProj','obsCroqui','cargaProj','area','tempo','tempos'];
 const DYN=['status','profMed','agua','aguaM','decks','booster','brinel','detTipo','detQtd','tampao','caminhao','obs','cond','lotes','hist','ts','por','dens','oper','med','dk','ibg'];
-const PK=['lotes','cams','acess','check','situ','geo','pos','detAt','bg','wpp','dsam','areas'];
+const PK=['lotes','cams','acess','check','situ','geo','pos','detAt','bg','wpp','dsam','areas','fech'];
 function polyDoc(p){const ex={};PK.forEach(k=>{if(p[k]!=null)ex[k]=p[k];});if(ex.bg){ex.bg={...ex.bg};delete ex.bg.on;} /* mostrar/ocultar croqui é de cada celular */return{...ex,dvtProg:p.dvtProg??null,proj:p.proj||null,mina:p.mina,cava:p.cava,pol:p.pol,banco:p.banco,data:p.data,resp:p.resp,nfs:p.nfs||{},esp:p.esp||null,criado:p.criado||null,holes:p.holes.map(h=>{const o={};GEO.forEach(k=>{if(h[k]!=null)o[k]=h[k];});return o;})};}
 function furoDoc(h){const o={};DYN.forEach(k=>o[k]=h[k]??null);return o;}
 // cada parte do polígono vira um "caminho"; o celular manda só os caminhos que mudou desde a última sincronização
@@ -954,7 +957,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-08.2';
+const APP_VER='2026-12-08.3';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -1407,12 +1410,12 @@ function renderPoly(){setTimeout(()=>{try{raioChecar(cur());}catch(e){}},0);
 function refazPoly(){const p=cur();if(p&&tab==='med'&&$('#mdMap')&&!medListaOn&&medRepinta(p))return;renderPoly();}
 const p0=()=>cur();
 function polyMenu(){
-  openSheet(`<h3>Polígono<button class="btn sm" id="mClose">Fechar</button></h3><div class="btns" style="flex-direction:column"><button class="btn pri" id="mWpp">📲 Resumo para o WhatsApp</button><button class="btn" id="mPlE">Gerar planilha de carregamento (modelo Enaex)</button><button class="btn" id="mPlW">📗 Acompanhar planilha (preenche o app sozinho)</button><button class="btn pri" id="mCfPl">🔎 Conferir com planilha do caminhão</button><button class="btn" id="mPlI">Importar planilha preenchida</button><button class="btn" id="mTz">Importar tempos de detonação</button><button class="btn" id="mMed">Atualizar com a medição (Medição Enaex)</button><button class="btn pri" id="mProj">Plano de fogo (diâmetro, malha, produto, carga, tampão)</button><button class="btn" id="mPrint">Relatório completo (imprimir / PDF)</button><button class="btn" id="mCpdf">Croqui em PDF (A4 / A3)</button><button class="btn" id="mLote">Lotes em uso (produto, booster, detonador)</button><button class="btn" id="mEdit">Editar dados (mina, POL, data…)</button><button class="btn" id="mAdd">Adicionar furo extra</button><button class="btn" id="mBg">${p0().bg?'Trocar / reposicionar croqui de fundo':'Colocar croqui de fundo (PDF ou foto)'}</button>${p0().bg?'<button class="btn" id="mBgDel">Remover croqui de fundo</button>':''}<button class="btn" id="mRaio">${S.raioOff?'⚡ Ligar alerta de raio':'⚡ Desligar alerta de raio'}</button><button class="btn" id="mCsv">Exportar furos (CSV / Excel)</button><button class="btn bad" id="mDel">Excluir polígono</button></div>`);
+  openSheet(`<h3>Polígono<button class="btn sm" id="mClose">Fechar</button></h3><div class="btns" style="flex-direction:column"><button class="btn pri" id="mFech" style="min-height:52px">🏁 Fechar desmonte (conferir tudo e mandar)</button><button class="btn pri" id="mWpp">📲 Resumo para o WhatsApp</button><button class="btn" id="mPlE">Gerar planilha de carregamento (modelo Enaex)</button><button class="btn" id="mPlW">📗 Acompanhar planilha (preenche o app sozinho)</button><button class="btn pri" id="mCfPl">🔎 Conferir com planilha do caminhão</button><button class="btn" id="mPlI">Importar planilha preenchida</button><button class="btn" id="mTz">Importar tempos de detonação</button><button class="btn" id="mMed">Atualizar com a medição (Medição Enaex)</button><button class="btn pri" id="mProj">Plano de fogo (diâmetro, malha, produto, carga, tampão)</button><button class="btn" id="mPrint">Relatório completo (imprimir / PDF)</button><button class="btn" id="mCpdf">Croqui em PDF (A4 / A3)</button><button class="btn" id="mLote">Lotes em uso (produto, booster, detonador)</button><button class="btn" id="mEdit">Editar dados (mina, POL, data…)</button><button class="btn" id="mAdd">Adicionar furo extra</button><button class="btn" id="mBg">${p0().bg?'Trocar / reposicionar croqui de fundo':'Colocar croqui de fundo (PDF ou foto)'}</button>${p0().bg?'<button class="btn" id="mBgDel">Remover croqui de fundo</button>':''}<button class="btn" id="mRaio">${S.raioOff?'⚡ Ligar alerta de raio':'⚡ Desligar alerta de raio'}</button><button class="btn" id="mCsv">Exportar furos (CSV / Excel)</button><button class="btn bad" id="mDel">Excluir polígono</button></div>`);
   const p=cur();
   $('#mClose').onclick=closeSheet;
   $('#mEdit').onclick=()=>{closeSheet();go('editpoly');};
   $('#mProj').onclick=()=>editProjeto(p);
-  $('#mPrint').onclick=()=>{closeSheet();imprimir(p);};$('#mWpp').onclick=()=>{closeSheet();resumoWpp(p);};$('#mCpdf').onclick=()=>{closeSheet();croquiPdfMenu(p);};
+  $('#mFech').onclick=()=>{closeSheet();fecharDesmonte(p);};$('#mPrint').onclick=()=>{closeSheet();imprimir(p);};$('#mWpp').onclick=()=>{closeSheet();resumoWpp(p);};$('#mCpdf').onclick=()=>{closeSheet();croquiPdfMenu(p);};
   $('#mLote').onclick=()=>editLotes(p);
   $('#mTz').onclick=()=>tzMenu(p);
   $('#mMed').onclick=()=>atualizarMedicao(p);
@@ -2380,9 +2383,76 @@ function faltas(p){
     ['Fora da tolerância do projeto',carr.filter(h=>alertasFuro(p,h).length)],
   ].map(([t,hs])=>({t,hs:hs.map(h=>({h,i:idx.get(h)}))})).filter(g=>g.hs.length);}
 function faltasHtml(p){const G=faltas(p);const tot=G.reduce((s,g)=>s+g.hs.length,0);
-  if(!G.length)return `<div class="card"><h2>Fechamento do polígono</h2><div class="hint" style="background:#eaf7ef;border-color:#b5e0c4">✔ Nada faltando: todos os furos estão lançados, com caminhão, tampão e detonador.</div></div>`;
-  return `<div class="card"><h2>Fechamento do polígono <span class="mut">(${tot} ${tot>1?'itens':'item'})</span></h2><p class="mut" style="margin:0 0 6px">Toque no furo para abrir e corrigir.</p>
+  if(!G.length)return `<div class="card"><h2>Fechamento do polígono</h2><div class="hint" style="background:#eaf7ef;border-color:#b5e0c4">✔ Nada faltando: todos os furos estão lançados, com caminhão, tampão e detonador.</div><button class="btn pri" data-fech="1" style="width:100%;min-height:52px;margin-top:8px">🏁 Fechar desmonte (conferir tudo e mandar)</button></div>`;
+  return `<div class="card"><h2>Fechamento do polígono <span class="mut">(${tot} ${tot>1?'itens':'item'})</span></h2><button class="btn pri" data-fech="1" style="width:100%;min-height:52px;margin:0 0 8px">🏁 Fechar desmonte (conferir tudo e mandar)</button><p class="mut" style="margin:0 0 6px">Toque no furo para abrir e corrigir.</p>
   ${G.map(g=>`<div style="margin:8px 0"><b>${esc(g.t)}: ${g.hs.length}</b><div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${g.hs.slice(0,40).map(x=>`<button class="btn sm" data-fi="${x.i}" style="flex:0 0 auto;min-width:44px">${esc(x.h.id)}</button>`).join('')}${g.hs.length>40?`<span class="mut" style="align-self:center">+${g.hs.length-40}</span>`:''}</div></div>`).join('')}</div>`;}
+/* ===== 🏁 Fechar desmonte: confere tudo (não bloqueia) e gera WhatsApp, PDF e planilha de uma vez ===== */
+const AM_MIN=3; // amostras de densidade (copo) esperadas por caminhão
+let fech=null; // {pid,fila:[]} enquanto a tela de fechamento está aberta; ao fechar outra tela, volta para ela
+function fechConferir(p){
+  const idx=new Map(p.holes.map((h,i)=>[h,i]));const carr=p.holes.filter(h=>h.status==='carregado');
+  const temCam=h=>(h.decks||[]).filter(d=>num(d.kg)>0).every(d=>deckCam(h,d));
+  const env=new Set(Object.keys(SY().df).filter(k=>k.startsWith(p.id+'\u0001')).map(k=>k.slice(p.id.length+1)));
+  const lim=p.holes.map(h=>[h,limitesFuro(p,h)]).filter(x=>x[1].length);
+  const G=[
+    ['⚪','Pendentes (não carregados)',p.holes.filter(h=>h.status==='pendente')],
+    ['🟡','Em repasse',p.holes.filter(h=>h.status==='repasse')],
+    ['⚖️','Carregados sem carga',carr.filter(h=>!holeKg(h))],
+    ['🚚','Carregados sem caminhão',carr.filter(h=>holeKg(h)&&!temCam(h))],
+    ['🟫','Carregados sem tampão',carr.filter(h=>h.tampao==null)],
+    ['🧨','Carregados sem detonador',carr.filter(h=>!h.detTipo&&!num(h.detQtd))],
+    ['⛔','Avisos de limite',lim.map(x=>x[0]),null,new Map(lim.map(([h,l])=>[h,l.map(x=>x.t).join('; ')]))],
+    ['📐','Fora da tolerância do projeto',carr.filter(h=>!limitesFuro(p,h).length&&alertasFuro(p,h).length)],
+    ['🧨','Ibegel sem nº de cartuchos',ibgFuros(p).filter(h=>!num(h.ibg))],
+  ].map(([ic,t,hs,dica,txt])=>({ic,t,dica,hs:hs.map(h=>({h,i:idx.get(h),txt:txt&&txt.get(h)}))})).filter(g=>g.hs.length);
+  // amostras de densidade por caminhão que carregou
+  const pc=new Map(dsPorCam(p).map(x=>[x.cam,x.lista.length]));
+  const am=camsPoly(p).map(c=>({cam:c,n:pc.get(c)||0})).filter(x=>x.n<AM_MIN);
+  const nEnv=SY().token?env.size:0;
+  return{G,am,nEnv,tot:nEnv+G.reduce((s,g)=>s+g.hs.length,0)+am.length,carr:carr.length};}
+function fecharDesmonte(p,passo){
+  p=p||cur();if(!p)return;fech=fech&&fech.pid===p.id?fech:{pid:p.id,fila:[]};
+  const C=fechConferir(p);const F=p.fech||{};const hm2=t=>t?new Date(t).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}):'';
+  const ok=k=>F[k]?`<span style="color:var(--ok,#1f9d55);font-weight:700">✔ ${hm2(F[k])}</span>`:'';
+  const lista=g=>`<div style="margin:10px 0"><b>${g.ic} ${esc(g.t)}: ${g.hs.length}</b>${g.dica?` <span class="mut">(${esc(g.dica)})</span>`:''}
+    ${g.hs.some(x=>x.txt)?g.hs.slice(0,30).map(x=>`<button class="btn sm" data-fe="${x.i}" style="display:block;width:100%;text-align:left;margin-top:6px;min-height:44px"><b>${esc(x.h.id)}</b> · ${esc(x.txt)}</button>`).join(''):
+    `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:6px">${g.hs.slice(0,40).map(x=>`<button class="btn sm" data-fe="${x.i}" style="flex:0 0 auto;min-width:48px;min-height:44px">${esc(x.h.id)}</button>`).join('')}</div>`}
+    ${g.hs.length>(g.hs.some(x=>x.txt)?30:40)?`<span class="mut">+${g.hs.length-(g.hs.some(x=>x.txt)?30:40)} furos</span>`:''}</div>`;
+  const amH=C.am.length?`<div style="margin:10px 0"><b>🧪 Amostras de densidade faltando</b> <span class="mut">(${AM_MIN} por caminhão)</span>${C.am.map(x=>`<div style="margin-top:4px">• <b>${esc(camCurto(x.cam)||x.cam)}</b>: ${x.n} de ${AM_MIN}${x.n?'':' (nenhuma)'}</div>`).join('')}<button class="btn sm" id="feAm" style="margin-top:6px;min-height:44px">🧪 Lançar amostra (aba Operador)</button></div>`:'';
+  openSheet(`<h3>🏁 Fechar desmonte · POL ${esc(p.pol)}<button class="btn sm" id="feX">Fechar</button></h3>
+    <p class="mut" style="margin:0 0 6px">${C.carr} de ${p.holes.length} furos carregados. Nada aqui bloqueia: é só para conferir antes de mandar.</p>
+    ${C.tot?`<div class="hint" style="background:rgba(227,50,43,.14);border-color:rgba(227,50,43,.55);color:inherit"><b>${C.tot} ${C.tot>1?'itens para conferir':'item para conferir'}</b>. Toque no furo para abrir e corrigir; depois volta aqui.</div>${C.nEnv?`<div style="margin:10px 0"><b>⏳ ${plural(C.nEnv,'furo ainda não foi para a base','furos ainda não foram para a base')}</b><div class="mut">Abra o app com internet antes de sair, senão a equipe não vê.</div></div>`:''}${C.G.map(lista).join('')}${amH}`:
+      `<div class="hint" style="background:rgba(31,157,85,.14);border-color:rgba(31,157,85,.55);color:inherit">✔ Tudo conferido: furos lançados, com caminhão, tampão e detonador, sem aviso ⛔, tudo enviado e amostras de densidade completas.</div>`}
+    ${situDe(p)==='aberto'?`<div class="btns"><button class="btn" id="feSit" style="min-height:48px">✔ Marcar polígono como Carregado</button></div>`:`<p class="mut">Situação: <b>${esc(SITU[situDe(p)].n)}</b></p>`}
+    <h3 style="margin-top:14px">Mandar o fechamento</h3>
+    <div class="btns" style="flex-direction:column">
+      <button class="btn pri" id="feTudo" style="min-height:56px;font-size:17px">🏁 Gerar os 3 (PDF, planilha e WhatsApp)</button>
+      <button class="btn" id="fePdf" style="min-height:48px">📄 Croqui em PDF (cor por caminhão) ${ok('pdf')}</button>
+      <button class="btn" id="fePl" style="min-height:48px">📗 Planilha de carregamento ${ok('plan')}</button>
+      <button class="btn" id="feWpp" style="min-height:48px">📲 Resumo para o WhatsApp ${ok('wpp')}</button>
+    </div>`);
+  closeSheet._f=()=>{fech=null;};
+  const sai=()=>{closeSheet._f=null;closeSheet();}; // fecha só esta tela, sem encerrar o fechamento
+  const marca=k=>{const q=fechP();if(!q)return;q.fech=Object.assign({},q.fech||{},{[k]:Date.now()});markP(q.id);save();};
+  $('#feX').onclick=closeSheet;
+  document.querySelectorAll('#sheet [data-fe]').forEach(b=>b.onclick=()=>{sai();editHole(+b.dataset.fe);});
+  if($('#feAm'))$('#feAm').onclick=()=>{fech=null;sai();tab='oper';renderPoly();setTimeout(()=>{const c=document.querySelector('#tabBox .card h2');const d=[...document.querySelectorAll('#tabBox .card')].find(x=>/Densidade/.test(x.textContent));(d||c||{scrollIntoView(){}}).scrollIntoView({block:'start'});},100);};
+  if($('#feSit'))$('#feSit').onclick=()=>{p.situ='carregado';markP(p.id);save();toast('Polígono marcado como Carregado');fecharDesmonte(p);};
+  const pdf=async()=>{sai();await croquiPdf(p,(S.ui&&S.ui.pdfFolha)||'a4','caminhao',!(S.ui&&S.ui.pdfAmp===false));marca('pdf');};
+  const plan=()=>{sai();fech.plan=true;exportarPlanilha(p);};
+  const wpp=()=>{sai();marca('wpp');resumoWpp(p);};
+  $('#fePdf').onclick=async()=>{await pdf();fechVolta();};
+  $('#fePl').onclick=plan;
+  $('#feWpp').onclick=wpp;
+  $('#feTudo').onclick=async()=>{fech.fila=['wpp'];await pdf();plan();};
+  fech.run={wpp};
+}
+const fechP=()=>{const p=cur();return fech&&p&&p.id===fech.pid?p:null;};
+// chamada quando outra tela fecha com o fechamento ativo: segue a fila ("Gerar os 3") ou volta à conferência
+function fechVolta(){setTimeout(()=>{if(!fech)return;const p=fechP();if(!p){fech=null;return;}
+  if(!$('#sheet').classList.contains('hidden')||$('#busy'))return;
+  const nx=fech.fila.shift();if(nx&&fech.run&&fech.run[nx]){fecharDesmonte(p);fech.run[nx]();return;}
+  fecharDesmonte(p);},80);}
 function tabLiber(p){
   p.check=p.check||{};
   const bloco=(k,tit,itens)=>{const c=p.check[k]||{it:{}};const nOk=itens.filter((_,i)=>c.it&&c.it[i]).length;
@@ -2399,7 +2469,7 @@ function tabLiber(p){
     const ap=()=>{p.situ=v;markP(p.id);save();tabLiber(p);toast('Situação: '+SITU[v].n);};
     if(v!=='aberto'&&pend)confirmBox(`Ainda há ${nf(pend)} pendente(s). Marcar como "${SITU[v].n}" mesmo assim?`,ap,'Marcar');else ap();});
   if($('#detAt'))$('#detAt').onchange=e=>{p.detAt=e.target.value;markP(p.id);save();};
-  document.querySelectorAll('#tabBox [data-fi]').forEach(b=>b.onclick=()=>editHole(+b.dataset.fi));raioPinta();
+  document.querySelectorAll('#tabBox [data-fi]').forEach(b=>b.onclick=()=>editHole(+b.dataset.fi));document.querySelectorAll('#tabBox [data-fech]').forEach(b=>b.onclick=()=>fecharDesmonte(p));raioPinta();
   document.querySelectorAll('#tabBox input[data-k]').forEach(c=>c.onchange=()=>{const k=c.dataset.k;p.check[k]=p.check[k]||{it:{}};p.check[k].it=p.check[k].it||{};p.check[k].it[c.dataset.i]=c.checked;markP(p.id);save();});
   document.querySelectorAll('[data-lib]').forEach(b=>b.onclick=()=>{const k=b.dataset.lib;const nm=$('#nm_'+k).value.trim();if(!nm){toast('Informe quem liberou');return;}
     const reg=()=>{p.check[k]=p.check[k]||{it:{}};p.check[k].nome=nm;p.check[k].ts=Date.now();
