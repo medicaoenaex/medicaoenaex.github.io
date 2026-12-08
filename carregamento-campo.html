@@ -277,7 +277,7 @@ header h1 .logo svg{width:24px;height:24px}
 .opbusca .btn{min-height:44px;min-width:48px}.opbres{display:flex;flex-wrap:wrap;gap:6px;padding:0 0 6px;max-height:40vh;overflow:auto}.opbres:empty{display:none}
 .opbr{min-height:56px;min-width:76px;font-size:22px;font-weight:800;display:flex;flex-direction:column;align-items:center;justify-content:center;line-height:1.1}.opbr small{font-size:11px;font-weight:600;opacity:.85}
 .opbr.carregado{border-left:6px solid #2f9e44}.opbr.pendente{border-left:6px solid #868e96}
-.opl.lim{background:rgba(201,42,42,.28)!important;box-shadow:inset 6px 0 0 #ff4d4d}.opl input.lim{border-color:#ff4d4d!important;background:#5c1010!important;color:#fff}.opl .oplim{grid-column:1/-1;color:#ff8787;font-weight:800;font-size:14px;margin:2px 0 0}
+.opl.lim{background:rgba(201,42,42,.28)!important;box-shadow:inset 6px 0 0 #ff4d4d}.opl input.lim{border-color:#ff4d4d!important;background:#5c1010!important;color:#fff}.opl .oplim{grid-column:1/-1;background:#c92a2a;color:#fff;font-weight:800;font-size:14px;line-height:1.3;margin:4px 0 0;padding:5px 9px;border-radius:8px}.opl .oplim.novo{animation:limPisca .9s ease 2}@keyframes limPisca{50%{background:#ff6b6b}}
 .oparea{display:inline-block;font-size:11px;font-weight:800;padding:0 5px;border-radius:6px;color:#fff;margin-left:4px}
 .opperf{display:block;font-size:11px;color:rgba(255,255,255,.45);line-height:1.2}
 .opadd{display:block;font-style:normal;font-size:11px;font-weight:800;color:#ffd43b;text-transform:uppercase}
@@ -954,7 +954,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-08.1';
+const APP_VER='2026-12-08.2';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -2799,10 +2799,14 @@ function alertasFuro(p,h){
   return a;
 }
 function camFora(p,c){if(!c)return null;const kl=p.holes.reduce((s,h)=>s+kgDoCam(h,c),0);const d=camDif(p,c,kl);return d&&!d.ok?d:null;}
-function aviso(txt,grave=true){
-  let b=$('#aviso');if(!b){b=document.createElement('div');b.id='aviso';b.style.cssText='position:fixed;left:8px;right:8px;top:62px;z-index:44;border-radius:12px;padding:12px 14px;color:#fff;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';b.onclick=()=>b.remove();document.body.appendChild(b);}
-  b.style.background=grave?'#c92a2a':'#e67700';b.innerHTML=txt+'<div style="font-size:12px;opacity:.85;margin-top:4px">toque para fechar</div>';
-  clearTimeout(aviso._t);aviso._t=setTimeout(()=>{const x=$('#aviso');if(x)x.remove();},9000);
+// digitando = campo de texto com foco (teclado aberto): aí o aviso vira faixa fina que não pega toque
+const digitando=()=>{const a=document.activeElement;return !!a&&(a.tagName==='TEXTAREA'||(a.tagName==='INPUT'&&!/^(button|checkbox|radio|file|range|color)$/i.test(a.type||'')));};
+function aviso(txt,grave=true,o){
+  const leve=!!(o&&o.leve)||digitando();
+  let b=$('#aviso');if(!b){b=document.createElement('div');b.id='aviso';b.onclick=()=>b.remove();document.body.appendChild(b);}
+  b.className=leve?'leve':'';b.style.cssText=leve?'position:fixed;left:50%;transform:translateX(-50%);max-width:min(560px,calc(100% - 16px));top:58px;z-index:44;border-radius:10px;padding:5px 10px;color:#fff;font-size:13px;line-height:1.3;box-shadow:0 3px 10px rgba(0,0,0,.3);pointer-events:none;opacity:.95;max-height:3.9em;overflow:hidden':'position:fixed;left:8px;right:8px;top:62px;z-index:44;border-radius:12px;padding:12px 14px;color:#fff;font-size:15px;box-shadow:0 6px 20px rgba(0,0,0,.25);cursor:pointer';
+  b.style.background=grave?'#c92a2a':'#e67700';b.innerHTML=leve?txt.replace(/font-size:\s*\d+px;?/g,'').replace(/<br\s*\/?>/g,' · ').replace(/<hr[^>]*>/g,' · '):txt+'<div style="font-size:12px;opacity:.85;margin-top:4px">toque para fechar</div>';
+  clearTimeout(aviso._t);aviso._t=setTimeout(()=>{const x=$('#aviso');if(x)x.remove();},leve?4500:9000);
   try{navigator.vibrate&&navigator.vibrate([180,90,180]);}catch(e){}
 }
 function notificar(titulo,txt){
@@ -3296,7 +3300,7 @@ function medGrava(p,h,pm,ag,tp,o){ // o: furo com a condição escolhida no pain
   h.med=pm==null&&ag==null&&tp==null?null:{ts:Date.now(),por:meuNome()||''};
   histAdd(h,'Medição: '+[pm!=null?'prof. '+fmt(pm,1)+' m':'',ag>0?'água '+fmt(ag,1)+' m':pm!=null?'seco':'',tp!=null?'tampão '+fmt(tp,1)+' m':'',mudaLg?'condição: '+(legDe(h).map(x=>x.l).join(', ')||'nenhuma')+(h.ibg?' ('+fmt(h.ibg)+' cartuchos)':''):''].filter(Boolean).join(' · '));
   h.ts=Date.now();if(meuNome())h.por=meuNome();markF(p.id,h.id);save();
-  {const b=pm!=null?profBaixa(p,h,pm):null;if(b)setTimeout(()=>aviso(`<b style="font-size:18px">⛔ Furo ${esc(h.id)}: METRAGEM BAIXA</b><br>${esc(b.t)}`),60);}
+  {const b=pm!=null?profBaixa(p,h,pm):null;if(b)setTimeout(()=>aviso(`<b>⛔ Furo ${esc(h.id)}: METRAGEM BAIXA</b><br>${esc(b.t)}`,true,{leve:true}),60);}
   const ra=medRaso(p,h);const at=p.holes.filter(x=>x.status!=='perdido'&&x.status!=='nao');const k=document.querySelector('.mdk b');if(k)k.textContent=at.filter(medFeito).length+'/'+at.length;
   toast('Furo '+h.id+(h.status==='perdido'?' ✖ PERDIDO':h.status==='nao'?' '+(temLeg(h,'nao_furado')?'não furado':'não carregado'):' medido')+(temLeg(h,'ibegel')?' · 🧨 '+ibgTxt(h):'')+(ra?' · ⚠️ '+fmt(h.profProj-h.profMed,1)+' m mais raso que o projeto':'')+(SY().token?' · enviado':''),ra?3500:2200);
 }
@@ -3511,16 +3515,17 @@ function tabOper(p){
   document.querySelectorAll('[data-m]').forEach(b=>b.onclick=()=>operMais(p,+b.dataset.m,meu));
   const ins=[...document.querySelectorAll('#opList input')];
   ins.forEach((el,ix)=>{el.onfocus=()=>{operSujo=true;operMapaMarca(+el.closest('.opl').dataset.i);setTimeout(()=>{try{el.select();}catch(e){}},0);};
-    el.oninput=()=>{operSujo=true;operLimVivo(p,el.closest('.opl'),meu);};
+    el.oninput=()=>{operSujo=true;operLimVivo(p,el.closest('.opl'),meu,null,true);};
     el.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const nx=ins[ix+1];if(nx){nx.focus();nx.scrollIntoView({block:'center'});}else el.blur();}};
     el.onchange=()=>operSalvaLinha(p,el.closest('.opl'),meu);
     el.onblur=()=>setTimeout(()=>{if(!document.activeElement||!document.activeElement.closest||!document.activeElement.closest('#opList'))operSujo=false;},300);});
 }
 // pinta a linha de vermelho enquanto digita, se passar do limite do projeto (não bloqueia)
-function operLimVivo(p,row,meu,h){
+function operLimVivo(p,row,meu,h,soLimpa){
   h=h||p.holes[+row.dataset.i];if(!h||!row)return [];const g=k=>{const e=row.querySelector(`[data-k="${k}"]`);return e?num(e.value):null;};
   const k=g('kg'),t=g('tp'),pm=g('pm');const outros=Math.max(0,holeKg(h)-kgDoCam(h,meu));
   const lim=limitesFuro(Object.assign({},p),Object.assign({},h,{status:h.status==='pendente'?'carregado':h.status}),k>0?k+outros:outros,t!=null?t:(k>0?h.tampao??tampoPadrao(p,h):h.tampao),pm??h.profProj??null);
+  if(soLimpa&&lim.length)return lim; // digitando: não acende aviso no meio do número (ex.: "1" de 1500 = carga estranha)
   row.classList.toggle('lim',lim.length>0);
   const ik=row.querySelector('[data-k="kg"]'),it=row.querySelector('[data-k="tp"]');if(ik)ik.classList.toggle('lim',lim.some(x=>/^(kg|ks|pc)$/.test(x.k)));if(it)it.classList.toggle('lim',lim.some(x=>x.k==='tp'));{const ip=row.querySelector('[data-k="pm"]');if(ip)ip.classList.toggle('lim',lim.some(x=>x.k==='pb'));}
   let m=row.querySelector('.oplim');if(lim.length){if(!m){m=document.createElement('div');m.className='oplim';row.appendChild(m);}m.textContent='⛔ '+lim.map(x=>x.t).join(' · ');}else if(m)m.remove();
@@ -3542,11 +3547,11 @@ function operSalvaLinha(p,row,meu){
   carimbaLotes(p,h);histAdd(h,'Operador: '+resumoFuro(h));h.ts=Date.now();h.por=meuNome()||meu;if(meuOper())h.oper=meuOper();markF(p.id,h.id);save();{const r=document.querySelector(`.opl[data-i="${p.holes.indexOf(h)}"] .oplid`);if(r&&h.oper){const o2=r.querySelector('.opnm');if(o2)o2.textContent='👷 '+h.oper;else r.insertAdjacentHTML('beforeend',`<small class="opperf opnm">👷 ${esc(h.oper)}</small>`);}}
   row.className='opl '+h.status;row.querySelector('.oplid span').innerHTML=h.status==='carregado'?'✔':h.status==='pendente'?'':esc(ST[h.status].n);
   const lim=operLimVivo(p,row,meu,h);const limTxt=lim.map(x=>x.t).join('|');
-  if(lim.length&&limTxt!==limAntes)setTimeout(()=>aviso(`<b style="font-size:18px">⛔ Furo ${esc(h.id)}: ${limTit(lim).slice(2)}</b><br>${lim.map(x=>esc(x.t)).join('<br>')}`),60);
+  if(lim.length&&limTxt!==limAntes){try{navigator.vibrate&&navigator.vibrate([180,90,180]);}catch(e){}const m=row.querySelector('.oplim');if(m){m.classList.remove('novo');void m.offsetWidth;m.classList.add('novo');}}
   const av=[];const kp=kgProj(p,h);if(!lim.some(x=>x.k==='kg')&&k>0&&kp!=null&&Math.abs(k-kp)/kp*100>pr.tolKg)av.push('carga '+(k>kp?'acima':'abaixo')+' do projeto');if(pm!=null&&h.profProj!=null&&pm<h.profProj-pr.tolProf)av.push(fmt(h.profProj-pm,1)+' m mais raso');if(!lim.some(x=>x.k==='tp')&&t!=null&&pr.tampao!=null&&Math.abs(t-pr.tampao)>0.5)av.push('tampão diferente do plano');
   toast('Furo '+h.id+(h.status==='carregado'?' carregado':' salvo')+(av.length?' · ⚠️ '+av.join(' · '):'')+(SY().token?' · enviado':''));
   operMapaPinta(p,meu,h);
-  const cf=camFora(p,meu);if(cf&&!antes.includes(meu))setTimeout(()=>aviso(`<b>${esc(meu)}</b>: lançado x NF fora da tolerância (${esc(cf.txt)})`),60);
+  const cf=camFora(p,meu);if(cf&&!antes.includes(meu))setTimeout(()=>aviso(`<b>${esc(meu)}</b>: lançado x NF fora da tolerância (${esc(cf.txt)})`,true,{leve:true}),60);
 }
 // furo adicional (fora do projeto): nasce como EXn no ponto tocado do croqui, ou ao lado do último furo lançado
 function operNovoFuro(p,meu,pt){
