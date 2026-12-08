@@ -133,6 +133,41 @@ console.log('\n1. Carregamento de Campo, com internet (todas as abas)');
     v.semErro('aba consumo');
   });
 
+  await passo('aba Pós-fogo: marcar matacão no croqui e comparar com o carregamento da região', async () => {
+    await page.evaluate(() => { const p = cur(); p.proj = Object.assign(p.proj || {}, { kg: 100, tampao: 3.5 }); p.holes[2].cond = ['ibegel']; p.holes[2].ibg = 2; save(); tab = 'pos'; renderPoly(); });
+    await page.click('#poFer button[data-t="mat"]');
+    const pt = await page.evaluate(() => { const p = cur(), sv = document.querySelector('#poMap'), g = geom(p), h = p.holes[1], ct = sv.getScreenCTM(); const q = sv.createSVGPoint(); q.x = g.X(h.x); q.y = g.Y(h.y); const s = q.matrixTransform(ct); return [s.x, s.y]; });
+    await page.mouse.click(pt[0], pt[1]);
+    await page.waitForSelector('#ocZ');
+    await page.click('#ocZ button[data-z="g"]');
+    await page.fill('#ocOb', 'matacões grandes na crista');
+    const pn = await page.evaluate(() => document.querySelector('#sheet').innerText);
+    confere(/Esta região/.test(pn) && /Resto do fogo/.test(pn) && /Carga x projeto/.test(pn) && /Ibegel/.test(pn), 'painel: ' + pn.slice(0, 400));
+    await page.screenshot({ path: '/tmp/posfogo-painel.png' });
+    await page.click('#ocOk');
+    const r = await page.evaluate(() => { const p = cur(), o = posOcs(p); const G = posGrupos(p); return { n: o.length, t: o[0] && o[0].t, tam: o[0] && o[0].tam, obs: o[0] && o[0].obs, mat: (G.mat || []).length, resto: G.resto.length, tot: p.holes.length,
+      st: posStats(G.mat.map(h => [p, h])), txt: document.querySelector('#tabBox').innerText, wpp: relatorio(p, 'acum') }; });
+    confere(r.n === 1 && r.t === 'mat' && r.tam === 'g' && r.obs === 'matacões grandes na crista', 'marca: ' + JSON.stringify(r).slice(0, 200));
+    confere(r.mat > 3 && r.mat + r.resto === r.tot, `furos na região ${r.mat} + resto ${r.resto} != ${r.tot}`);
+    confere(r.st.ibg === 1 && r.st.tamp === 3 && r.st.tampP === 3.5, 'números da região: ' + JSON.stringify(r.st));
+    confere(/Lado a lado/.test(r.txt) && /🪨 Matacão/.test(r.txt), 'tabela lado a lado: ' + r.txt.slice(0, 300));
+    confere(/Onde deu problema x carregamento/.test(r.wpp) && /Matacão: 1 região/.test(r.wpp), 'WhatsApp: ' + r.wpp.slice(-400));
+    await page.screenshot({ path: '/tmp/posfogo.png', fullPage: true });
+    // salvar o formulário do pós-fogo não pode apagar as marcas
+    await page.click('#poOk');
+    confere(await page.evaluate(() => posOcs(cur()).length) === 1, 'Salvar pós-fogo apagou a marca');
+    const ind = await page.evaluate(() => { indMeses = 'tudo'; renderIndic(); const t = document.querySelector('#app').innerText; go('poly'); tab = 'pos'; renderPoly(); return t; });
+    confere(/Resultado do fogo x carregamento/.test(ind) && /Matacão/.test(ind), 'Indicadores: ' + ind.slice(0, 300));
+    // tocar na marca (sem ferramenta) abre o painel; apagar
+    const pm = await page.evaluate(() => { const r = document.querySelector('#poMap .poc circle').getBoundingClientRect(); return [r.x + r.width / 2, r.y + r.height / 2]; });
+    await page.mouse.click(pm[0], pm[1]);
+    await page.waitForSelector('#ocDel');
+    await page.click('#ocDel'); await page.click('#cOk');
+    confere(await page.evaluate(() => posOcs(cur()).length) === 0, 'não apagou a marca');
+    await page.evaluate(() => { const p = cur(); p.pos = {}; p.proj.kg = null; p.proj.tampao = null; p.holes[2].cond = []; p.holes[2].ibg = null; save(); tab = 'mapa'; renderPoly(); });
+    v.semErro('aba pós-fogo');
+  });
+
   const abas = await page.$$eval('.tabs button', bs => bs.map(b => [b.dataset.t, b.textContent.trim()]));
   await passo(`acha as ${abas.length} abas`, async () => confere(abas.length >= 10, 'abas: ' + abas.map(a => a[1]).join(', ')));
   for (const [t, nome] of abas) {
