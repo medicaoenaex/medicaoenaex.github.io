@@ -282,6 +282,7 @@ header h1 .logo svg{width:24px;height:24px}
 .oparea{display:inline-block;font-size:11px;font-weight:800;padding:0 5px;border-radius:6px;color:#fff;margin-left:4px}
 .opperf{display:block;font-size:11px;color:rgba(255,255,255,.45);line-height:1.2}
 .opadd{display:block;font-style:normal;font-size:11px;font-weight:800;color:#ffd43b;text-transform:uppercase}
+.opmais{display:block;margin:4px 0 2px;border:2px dashed #ffd43b;font-weight:800;min-height:40px}
 #opMap.add{cursor:crosshair}
 .dsg{display:grid;grid-template-columns:1.6fr 1fr 1fr 1fr 40px;gap:6px;align-items:center;margin-top:8px}.dsg b{font-size:14px}.dsc{min-height:46px;border-radius:10px;background:rgba(255,255,255,.05);border:1px dashed rgba(255,255,255,.25);color:#cfd8e3;font-size:18px;font-weight:800}.dsc .dsv{display:block;font-size:22px;font-weight:900;color:#ffb27a;line-height:1.1}.dsc .dsp{display:block;font-size:12px;font-weight:600;color:var(--mut)}.dsmed{font-size:30px;font-weight:900;color:#ffb27a;font-family:"Orbitron",ui-monospace,monospace;text-shadow:0 0 10px rgba(255,140,60,.4)}.dsc.on{border-style:solid;border-color:rgba(255,177,31,.5);color:#fff}
 .dscam{display:flex;flex-direction:column;gap:2px;background:rgba(255,255,255,.06);border-radius:10px;padding:8px 12px;margin:0 0 8px}.dscam>b{font-size:24px}.dscam span{font-size:15px}.dschip.on{background:rgba(255,255,255,.2);border-color:#fff;font-weight:800}
@@ -699,12 +700,12 @@ function markAll(p){markP(p.id);p.holes.forEach(h=>markF(p.id,h.id));}
 function markDel(p){const y=SY();y.del=y.del||{};y.del[p.id]=polyDoc(p);y.dp[p.id]=Date.now();Object.keys(y.df).forEach(k=>{if(k.startsWith(p.id+'\u0001'))delete y.df[k];});if(y.fb)Object.keys(y.fb).forEach(k=>{if(k.startsWith(p.id+'\u0001'))delete y.fb[k];});syncLogo();}
 const GEO=['id','x','y','line','n','profProj','obsCroqui','cargaProj','area','tempo','tempos'];
 const DYN=['status','profMed','agua','aguaM','decks','booster','brinel','detTipo','detQtd','tampao','caminhao','obs','cond','lotes','hist','ts','por','dens','oper','med','dk','ibg'];
-const PK=['lotes','cams','acess','check','situ','geo','pos','detAt','bg','wpp','dsam','areas','fech'];
+const PK=['lotes','cams','acess','check','situ','geo','pos','detAt','bg','wpp','dsam','areas','fech','excl'];
 function polyDoc(p){const ex={};PK.forEach(k=>{if(p[k]!=null)ex[k]=p[k];});if(ex.bg){ex.bg={...ex.bg};delete ex.bg.on;} /* mostrar/ocultar croqui é de cada celular */return{...ex,dvtProg:p.dvtProg??null,proj:p.proj||null,mina:p.mina,cava:p.cava,pol:p.pol,banco:p.banco,data:p.data,resp:p.resp,nfs:p.nfs||{},esp:p.esp||null,criado:p.criado||null,holes:p.holes.map(h=>{const o={};GEO.forEach(k=>{if(h[k]!=null)o[k]=h[k];});return o;})};}
 function furoDoc(h){const o={};DYN.forEach(k=>o[k]=h[k]??null);return o;}
 // cada parte do polígono vira um "caminho"; o celular manda só os caminhos que mudou desde a última sincronização
 // assim dois colegas mexendo no mesmo polígono (caminhões diferentes, furos extras, checklist) não apagam o trabalho um do outro
-const SUBK=['cams','acess','check','nfs','situ','pos','lotes','proj','dsam','areas'];
+const SUBK=['cams','acess','check','nfs','situ','pos','lotes','proj','dsam','areas','excl'];
 const hsh=v=>{const t=JSON.stringify(v??null);let h=5381;for(let i=0;i<t.length;i++)h=((h<<5)+h+t.charCodeAt(i))|0;return(h>>>0).toString(36)+t.length.toString(36);};
 function mapaDoc(doc){const m={};Object.keys(doc||{}).forEach(k=>{const v=doc[k];
   if(k==='holes'&&Array.isArray(v))v.forEach(h=>{if(h&&h.id!=null)m['holes\u0001'+h.id]=hsh(h);});
@@ -815,6 +816,7 @@ function aplicarRemoto(d){
     if(p.bg){p.bg={...p.bg,on:bgOn!==false};}else delete p.bg;
     const byId=new Map(p.holes.map(h=>[h.id,h]));
     (doc.holes||[]).forEach(g=>{const h=byId.get(g.id);if(h){GEO.forEach(k=>{if(g[k]!==undefined)h[k]=g[k];});}else p.holes.push(Object.assign(novoFuro(g.id,g.x,g.y,g.profProj,g.line,g.n),g.obsCroqui?{obsCroqui:g.obsCroqui}:{},g.tempo!=null?{tempo:g.tempo,tempos:g.tempos||null}:{}));});
+    if(p.excl&&Object.keys(p.excl).length)p.holes=p.holes.filter(h=>!p.excl[h.id]); // furo excluído em outro celular sai daqui também
     mudou=true;
   });
   (d.furos||[]).forEach(rf=>{
@@ -1180,7 +1182,7 @@ function lerLista(){
   return hs;
 }
 /* ----- versão do app e atualização (o service worker do site mostra a versão guardada primeiro) ----- */
-const APP_VER='2026-12-08.7';
+const APP_VER='2026-12-08.8';
 const ARQ_VER='carregamento-versao.json';
 async function apagarDosCaches(nome){let n=0;try{for(const k of await caches.keys()){const c=await caches.open(k);for(const q of await c.keys())if(new URL(q.url).pathname.endsWith('/'+nome)){await c.delete(q);n++;}}}catch(e){}return n;}
 async function checarAtualizacao(){
@@ -1689,10 +1691,35 @@ function legFills(h){const f=LEG.filter(s=>!s.ring&&!s.dk&&s.k!=='perdido'&&temL
 function migraCond(h){const c=h.cond||[];const v=c.filter(CONDS_OLD_OBS);if(!v.length)return false;const o=h.obs||'';const add=v.filter(x=>!o.toLowerCase().includes(String(x).toLowerCase()));
   if(add.length)h.obs=[o,add.join(', ')].filter(Boolean).join(' · ');h.cond=c.filter(x=>!CONDS_OLD_OBS(x));return true;}
 function maisPerto(p,x,y){let b=null,d=Infinity;p.holes.forEach(h=>{const q=Math.hypot(h.x-x,h.y-y);if(q<d){d=q;b=h;}});return b;}
+// próximo número livre do furo extra (EX1, EX2… ou XO-1, XO-2…): sempre o maior + 1, nunca reaproveita número
+function extraProxId(p,pre){const re=new RegExp('^'+pre.replace('-','\\-')+'(\\d+)$','i');let k=0;[...p.holes.map(h=>h.id),...Object.keys(p.excl||{})].forEach(id=>{const m=String(id).match(re);if(m)k=Math.max(k,+m[1]);});return pre+(k+1);}
+// ponto livre para o furo extra: se cair em cima (ou colado) de outro furo, anda para o lado até achar lugar
+function extraLivre(p,x,y){const d=Math.max(0.8,espacoFuros(p)*0.35),passo=Math.max(1.2,espacoFuros(p)*0.5);
+  const livre=(a,b)=>!p.holes.some(h=>Math.hypot(h.x-a,h.y-b)<d);
+  if(livre(x,y))return{x,y};
+  for(let r=1;r<=12;r++)for(let k=0;k<8*r;k++){const t=k/(8*r)*Math.PI*2;const a=x+Math.cos(t)*passo*r,b=y+Math.sin(t)*passo*r;if(livre(a,b))return{x:a,y:b};}
+  return{x,y};}
+// cria o furo extra (EX = medição/mapa, XO- = operador) no ponto tocado ou ao lado do furo base; vários seguidos nunca ficam um em cima do outro
+function criaExtra(p,pre,base,ponto){base=base||(ponto&&maisPerto(p,ponto.x,ponto.y))||p.holes[p.holes.length-1]||{x:0,y:0};
+  const q=extraLivre(p,ponto?ponto.x:(base.x||0)+(p.esp||4)/2,ponto?ponto.y:(base.y||0)+1.5);
+  const h=novoFuro(extraProxId(p,pre),Math.round(q.x*100)/100,Math.round(q.y*100)/100,base.profProj);h.criado=Date.now();return h;}
+// ===== excluir furo (extra ou do projeto): sai do croqui, dos totais e das listas, mas fica guardado em p.excl para restaurar =====
+const exclLista=p=>Object.entries(p.excl||{}).map(([id,x])=>Object.assign({id},x)).sort((a,b)=>(b.ts||0)-(a.ts||0));
+const exclTxt=p=>exclLista(p).map(x=>x.id).join(', ');
+function excluirFuro(p,i,depois){const h=p.holes[i];if(!h)return;
+  confirmBox(`Excluir o furo ${h.id}${holeKg(h)?' (tem '+fmt(holeKg(h))+' kg lançados)':''}? Ele sai do croqui, dos totais, do WhatsApp e da planilha. Dá para restaurar depois em 🗑 Excluídos.`,()=>{
+    const k=p.holes.indexOf(h);if(k<0)return;const c=JSON.parse(JSON.stringify(h));
+    p.excl=Object.assign({},p.excl||{},{[h.id]:{h:c,ts:Date.now(),por:meuNome()||''}});p.holes.splice(k,1);
+    markP(p.id);save();if(medSel>=0)medSel=-1;(depois||renderPoly)();toast('Furo '+h.id+' excluído · 🗑 Excluídos para restaurar',3500);},'Excluir furo');}
+function restaurarFuro(p,id){const x=(p.excl||{})[id];if(!x)return;const e=Object.assign({},p.excl);delete e[id];p.excl=e;
+  if(!p.holes.some(h=>h.id===id)){const h=Object.assign(novoFuro(id,0,0,null),x.h);if(!h.decks)h.decks=[];histAdd(h,'Furo restaurado');h.ts=Date.now();h.por=meuNome()||'';p.holes.push(h);markF(p.id,id);}
+  markP(p.id);save();toast('Furo '+id+' restaurado');}
+function exclSheet(p,depois){const L=exclLista(p);
+  openSheet(`<h3>🗑 Furos excluídos<button class="btn sm" id="exX">Fechar</button></h3>${L.length?`<p class="mut" style="margin:0 0 6px">Estes furos não contam no croqui, nos totais, no WhatsApp nem na planilha.</p>`+L.map(x=>`<div class="mdli"><b>${esc(x.id)}</b><span class="mut">${x.ts?new Date(x.ts).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'}):''}${x.por?' · '+esc(x.por):''}</span><button class="btn sm" data-rest="${esc(x.id)}">Restaurar</button></div>`).join(''):'<p class="mut">Nenhum furo excluído.</p>'}`);
+  $('#exX').onclick=closeSheet;document.querySelectorAll('[data-rest]').forEach(b=>b.onclick=()=>{restaurarFuro(p,b.dataset.rest);closeSheet();(depois||renderPoly)();});}
+const exclBotao=(p,id)=>{const n=Object.keys(p.excl||{}).length;return n?`<button class="btn sm" id="${id}" style="width:100%;margin:6px 0 0">🗑 ${n} furo${n>1?'s':''} excluído${n>1?'s':''}: ${esc(exclTxt(p).slice(0,60))} · ver / restaurar</button>`:'';};
 function addExtra(p,near,ponto){
-  const base=near||(ponto&&maisPerto(p,ponto.x,ponto.y))||p.holes[p.holes.length-1]||{x:0,y:0};
-  const ids=new Set(p.holes.map(h=>h.id));let k=1;while(ids.has('EX'+k))k++;
-  const h=ponto?novoFuro('EX'+k,Math.round(ponto.x*100)/100,Math.round(ponto.y*100)/100,base.profProj):novoFuro('EX'+k,(base.x||0)+(p.esp||4)/2,(base.y||0)+1.5,base.profProj);
+  const h=criaExtra(p,'EX',near,ponto);
   histAdd(h,ponto?'Criado no croqui (tocar e segurar)':'Criado como furo extra');
   p.holes.push(h);markP(p.id);markF(p.id,h.id);save();renderPoly();editHole(p.holes.length-1);
 }
@@ -2325,7 +2352,7 @@ async function croquiCanvas(p,vetor){
     {const a=(Math.max(1100,g.W*K))*(g.H*K+600);if(a>15e6)K*=Math.sqrt(15e6/a);} // limite de memória do canvas no celular
     const res=resumo(p);
     const cams=camsPoly(p).sort();
-    const legL=corPor==='medicao'?7+LEG.length:corPor==='tempo'?5:corPor==='caminhao'?Math.max(1,cams.length)+3:corPor==='desvio'?Object.keys(DV).length+2:corPor==='area'?areasLista(p).length+1:Object.keys(ST).length+1;
+    const legL=(corPor==='medicao'?7+LEG.length:corPor==='tempo'?5:corPor==='caminhao'?Math.max(1,cams.length)+3:corPor==='desvio'?Object.keys(DV).length+2:corPor==='area'?areasLista(p).length+1:Object.keys(ST).length+1)+(Object.keys(p.excl||{}).length?1:0);
     const top=130,legH=40+legL*44,Wc=Math.max(1100,Math.round(g.W*K)),Hc=top+Math.round(g.H*K)+legH;
     const c=document.createElement('canvas');c.width=Wc;c.height=Hc;const x=c.getContext('2d');
     x.fillStyle='#fff';x.fillRect(0,0,Wc,Hc);
@@ -2354,6 +2381,7 @@ async function croquiCanvas(p,vetor){
     }else if(corPor==='desvio'){const cf=conferencia(p);Object.entries(DV).forEach(([k,v])=>item(v.c,`${v.n} – ${nf(cf.n[k])}`));item('#102a43',`Carga: projeto ${fmt(cf.kgProj)} kg · executado ${fmt(cf.kgExec)} kg`);if(cf.lim.length)item('#e03131',`⛔ Passou do limite do projeto – ${nf(cf.lim.length)}`);
     }else if(corPor==='area'){areasLista(p).forEach(a=>item(areaCor(p,a.id),`${a.nome||a.id} – ${nf(p.holes.filter(h=>h.area===a.id).length)} – ${planoTxt(p,a.id)}`));item('#b8c0c8',`Plano do polígono – ${nf(p.holes.filter(h=>!areaDe(p,h)).length)}`);
     }else{Object.entries(ST).forEach(([k,v])=>item(v.c,`${v.n} – ${nf(res.st[k])}`));item('#1971c2',`Com água – ${nf(res.agua)}`);}
+    {const ex=exclLista(p);if(ex.length)item('#868e96',`Excluídos (fora dos totais) – ${nf(ex.length)}: ${ex.slice(0,25).map(x=>x.id).join(', ')}${ex.length>25?' …':''}`);}
     return c;
 }
 /* ----- Croqui em PDF (A4 ou A3), gerado direto no celular ----- */
@@ -2767,6 +2795,7 @@ function wppTexto(p,o,D){
   Object.entries(D.det).forEach(([t,q])=>L.push(`• ${fmt(q)} ${(o.detNomes&&o.detNomes[t])||detNome(t)}`));
   const bg=num(o.bags);if(bg)L.push(`• ${fmt(bg)} Blastbags`);
   {const ib=p.holes.filter(h=>temLeg(h,'ibegel'));if(ib.length){const q=ib.reduce((t,h)=>t+(num(h.ibg)||0),0);L.push(`• ${ib.length} furo${ib.length>1?'s':''} com Ibegel${q?' – '+fmt(q)+' cartuchos':''} (${ib.slice(0,20).map(h=>h.id).join(', ')}${ib.length>20?'…':''})`);}}
+  {const ex=exclLista(p);if(ex.length)L.push(`• 🗑 Furos excluídos (fora dos totais): ${ex.slice(0,40).map(x=>x.id).join(', ')}${ex.length>40?' …':''}`);}
   L.push('','*Frota utilizada:*','');
   Object.entries(D.frota).forEach(([c,ps])=>{const op=D.oper[c];Object.entries(ps).forEach(([pr,kg])=>L.push(`• ${c} - ${fmt(kg)}kg ${pr}${op?' - Op. '+op:''}`.trim()));});
   {const pc=dsPorCam(p);if(pc.length){L.push('','*Densidade (copo):*','');pc.forEach(x=>L.push(`• ${camWpp(x.cam)} - média ${fmt(x.media,3)} g/cm³ (${x.lista.length} amostra${x.lista.length>1?'s':''}: ${x.lista.map(a=>fmt(mediaDens([a]),3)).join(' / ')})`));}}
@@ -3595,7 +3624,7 @@ function renderIndic(){
 
 /* ===== Aba 📏 Medição: medição real dos furos no campo PELO CROQUI (quem mede se posiciona no mapa e toca no furo)
    grava nos mesmos campos do furo (profMed, aguaM/agua, tampao): a aba Operador já abre com esses valores ===== */
-let medFiltro='falta',medZoom=1,medSel=-1,medListaOn=false,medLeg=null,medPos=null; // medPos: onde o croqui estava rolado (volta igual ao redesenhar) // medLeg: condição destacada pela barra de legenda
+let medAdd=false,medFiltro='falta',medZoom=1,medSel=-1,medListaOn=false,medLeg=null,medPos=null; // medPos: onde o croqui estava rolado (volta igual ao redesenhar) // medLeg: condição destacada pela barra de legenda
 const medBN=v=>buscaNorm(v); // mesma busca da aba Operador (L1-F1 = l1f1)
 function medAchar(p,q){q=medBN(q);if(!q)return -1;let b=-1,bn=9;p.holes.forEach((h,i)=>{const id=medBN(h.id);const n=id===q?0:id.startsWith(q)?1:id.includes(q)?2:9;if(n<bn){bn=n;b=i;}});return b;}
 const medFeito=h=>!!h.med||h.profMed!=null;
@@ -3670,6 +3699,8 @@ function tabMed(p){
   <div class="mdbusca"><span aria-hidden="true">🔍</span><input id="mdBq" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off" placeholder="Achar furo no croqui"><button class="btn sm" id="mdZm" aria-label="Afastar">−</button><button class="btn sm" id="mdZp" aria-label="Aproximar">+</button><button class="btn sm" id="mdZf" aria-label="Ver tudo">⤢</button></div>
   <div class="opmapw mdw" id="mdW"><svg id="mdMap" viewBox="0 0 ${g.W} ${g.H}" preserveAspectRatio="xMidYMid meet" style="width:${g.W*b}px;height:${g.H*b}px">${medFurosSVG(p,g,medSel,'mi')}</svg></div>
   <div class="oplg"><span><i style="background:${MEDC.falta}"></i>Falta medir</span><span><i style="background:${MEDC.seco}"></i>Medido seco</span><span><i style="background:${MEDC.agua}"></i>Com água</span><span><i style="background:${MEDC.raso}"></i>Mais raso</span>${profMinFuro(p)?`<span><i style="background:${MEDC.baixa}"></i>Metragem baixa (&lt; ${fmt(profMinFuro(p).v,1)} m)</span>`:''}</div>
+  <button class="btn ${medAdd?'pri':''}" id="mdAdd" style="width:100%;min-height:52px;font-size:17px;font-weight:800;margin:6px 0 0;border:2px dashed #ffd43b">${medAdd?'👆 Toque no croqui onde fica o furo':'+ Furo adicional (EX)'}</button>
+  ${medAdd?`<div class="btns" style="margin:6px 0 0"><button class="btn" id="mdAddX" style="flex:1;min-height:48px">Cancelar</button></div>`:''}${exclBotao(p,'mdExc')}
   <p class="mut" style="margin:6px 2px 0"><b>Toque no furo onde você está</b> para lançar profundidade, água, tampão e a condição. Toque numa cor da legenda (em cima) para destacar esses furos.</p></div>
   <button class="btn" id="mdLT" style="width:100%;min-height:48px;margin:0 0 8px">${medListaOn?'Esconder lista ▴':'Ver em lista ▾'}</button>
   ${medListaOn?`<div class="seg" id="mdF" style="margin:0 0 8px">${[['falta','Falta medir'],['feito','Medidos'],['raso','Rasos'],['todos','Todos']].map(([k,t])=>`<button data-f="${k}" class="${medFiltro===k?'on':''}">${t}</button>`).join('')}</div>
@@ -3680,6 +3711,10 @@ function tabMed(p){
   mw.addEventListener('scroll',()=>{medPos={pid:p.id,z:medZoom,l:mw.scrollLeft,t:mw.scrollTop};},{passive:true});
   $('#mdOp').onclick=()=>{tab='oper';renderPoly();};$('#mdPdf').onclick=()=>medPdfMenu(p);
   $('#mdLT').onclick=()=>{medListaOn=!medListaOn;tabMed(p);};
+  $('#mdAdd').onclick=()=>{if(medAdd)return;medAdd=true;tabMed(p);const w=$('#mdW');if(w)w.scrollIntoView({block:'center'});};
+  if($('#mdAddX'))$('#mdAddX').onclick=()=>{medAdd=false;tabMed(p);};
+  if($('#mdExc'))$('#mdExc').onclick=()=>exclSheet(p,()=>tabMed(p));
+  if(medAdd)sv.onclick=ev=>{if(medIgn>Date.now())return;const m=sv.getScreenCTM();if(!m)return;const q=new DOMPoint(ev.clientX,ev.clientY).matrixTransform(m.inverse());const g2=sv._g;medNovoFuro(p,{x:q.x-g2.pad-g2.off+g2.minX,y:q.y-g2.pad+g2.minY});};
   document.querySelectorAll('#mdLg .lgc').forEach(x=>x.onclick=()=>{medLeg=medLeg===x.dataset.lg?null:x.dataset.lg;
     if(medListaOn){const sl=mw.scrollLeft,st=mw.scrollTop;tabMed(p);const m2=$('#mdW');if(m2){m2.scrollLeft=sl;m2.scrollTop=st;}return;}
     document.querySelectorAll('#mdLg .lgc').forEach(y=>{const on=y.dataset.lg===medLeg;y.classList.toggle('on',on);y.setAttribute('aria-pressed',on);});
@@ -3698,7 +3733,10 @@ function tabMed(p){
   bq.onkeydown=e=>{if(e.key==='Enter'){e.preventDefault();const i=medAchar(p,bq.value);if(i<0){toast('Furo não encontrado');return;}bq.value='';bq.blur();medMarca(p,i);medCentra(i);setTimeout(()=>medPainel(p,i),350);}};
 }
 let medIgn=0; // depois da pinça, ignora o toque que sobra
-function medLiga(p,sv){sv.querySelectorAll('.opd').forEach(e=>e.onclick=()=>{if(medIgn>Date.now())return;const i=+e.dataset.mi;medMarca(p,i);medPainel(p,i);});}
+// furo adicional criado na Medição: EXn no ponto tocado (vários seguidos, cada um com seu número) e já abre o painel para medir
+function medNovoFuro(p,pt){const h=criaExtra(p,'EX',null,pt);h.obs='Furo extra da medição';histAdd(h,'Furo extra criado na Medição');h.por=meuNome()||'';
+  p.holes.push(h);markP(p.id);markF(p.id,h.id);save();medAdd=false;const i=p.holes.length-1;medSel=i;tabMed(p);medPainel(p,i);toast('Furo adicional '+h.id+' criado — lance a medição');}
+function medLiga(p,sv){sv.querySelectorAll('.opd').forEach(e=>e.onclick=()=>{if(medIgn>Date.now()||medAdd)return;const i=+e.dataset.mi;medMarca(p,i);medPainel(p,i);});}
 // repinta só os furos (cores/condição) no croqui que já está na tela: não mexe em zoom nem rolagem
 function medRepinta(p){const sv=$('#mdMap');if(!sv||!sv._g||sv._p!==p||sv._n!==p.holes.length)return false;
   const g=geom(p);if(Math.abs(g.W-sv._g.W)>1e-6||Math.abs(g.H-sv._g.H)>1e-6)return false;sv._g=g;
@@ -3717,7 +3755,9 @@ function medPainel(p,i){const h=p.holes[i];if(!h)return;const pr=projDe(p,h);con
   <div id="mmAv" class="opav"></div>
   <div class="lggrid cur" id="mmLg" style="margin:2px 0 8px">${LEG.map(x=>lgChip(x,temLeg(h,x.k),null,`data-lg="${x.k}"`,1)).join('')}</div>
   <div class="mdin" id="mmIbW" style="${temLeg(h,'ibegel')?'':'display:none'}"><label style="color:${LGK.ibegel.c}">🧨 Ibegel: cartuchos (opcional)<input id="mmI" inputmode="numeric" enterkeyhint="done" value="${v(h.ibg)}" placeholder="qtd."></label></div>
-  <button class="btn ok opgo" id="mmOk">✔ Salvar furo ${esc(h.id)}</button>`);
+  <button class="btn ok opgo" id="mmOk">✔ Salvar furo ${esc(h.id)}</button>
+  <button class="btn bad" id="mmDel" style="width:100%;margin:8px 0 0">🗑 Excluir furo ${esc(h.id)}</button>`);
+  $('#mmDel').onclick=()=>{closeSheet();excluirFuro(p,i,()=>tabMed(p));};
   const o=Object.assign({},h,{cond:[...(h.cond||[])]}); // condição escolhida no painel (vale ao salvar)
   {const mw=$('#mdW'),y=scrollY,l=mw?mw.scrollLeft:0,t=mw?mw.scrollTop:0;
    const volta=()=>{if(scrollY!==y)scrollTo(0,y);const m=$('#mdW');if(m&&(m.scrollLeft!==l||m.scrollTop!==t)){m.scrollLeft=l;m.scrollTop=t;}};
@@ -3905,7 +3945,7 @@ function tabOper(p){
   const abertos=S.polys.filter(x=>situDe(x)==='aberto'||x.id===p.id);const v=x=>x==null?'':String(x).replace('.',',');
   const lista=operFiltro==='pend'?p.holes.filter(x=>x.status==='pendente'):operFiltro==='meus'?meus:p.holes;
   const linha=h=>{const i=p.holes.indexOf(h);const kgM=kgDoCam(h,meu);const outros=holeKg(h)-kgM;const st=h.status;const tampPad=tampoPadrao(p,h);const lim=limitesFuro(p,h);
-    return `<div class="opl ${st}${lim.length?' lim':''}" data-i="${i}"><div class="oplid"><b>${lim.length?'⛔ ':''}${esc(h.id)}</b>${areaDe(p,h)?`<em class="oparea" style="background:${areaCor(p,h.area)}">${esc(areaNome(p,h))}</em>`:''}${ehExtraOp(h)?'<em class="opadd">extra operador</em>':ehExtra(h)?'<em class="opadd">extra</em>':''}${temLeg(h,'ibegel')?`<em class="opibg" title="${esc(ibgTxt(h))}">🧨 IBEGEL${h.ibg?' '+fmt(h.ibg):''}</em>`:''}<span>${st==='pendente'?(h.agua!=='seca'?'💧':''):st==='carregado'?'✔':ST[st].n}${outros>0?' <i>+'+fmt(outros)+' '+esc(camsDoFuro(h).filter(c=>c!==meu).map(camCurto).join('+'))+'</i>':''}</span>${h.profProj!=null||h.obsCroqui?`<small class="opperf">${h.profProj!=null?'perf. '+fmt(h.profProj,1)+' m':''}${h.obsCroqui?' · '+esc(String(h.obsCroqui).replace(/_/g,' ')):''}</small>`:''}${h.med&&(h.profMed!=null||h.aguaM!=null)?`<small class="opperf opmd">📏 medido${h.aguaM?' · 💧 '+fmt(h.aguaM,1)+' m':''}</small>`:''}${h.oper&&st!=='pendente'?`<small class="opperf opnm">👷 ${esc(h.oper)}</small>`:''}</div>
+    return `<div class="opl ${st}${lim.length?' lim':''}" data-i="${i}"><div class="oplid"><b>${lim.length?'⛔ ':''}${esc(h.id)}</b>${areaDe(p,h)?`<em class="oparea" style="background:${areaCor(p,h.area)}">${esc(areaNome(p,h))}</em>`:''}${ehExtraOp(h)?'<em class="opadd">extra operador</em>':ehExtra(h)?`<em class="opadd">${/medi/i.test(h.obs||'')?'extra medição':'extra'}</em>`:''}${ehExtraOp(h)&&st==='pendente'?`<button class="btn sm opmais" data-xo="${i}" type="button">+ outro extra ao lado</button>`:''}${temLeg(h,'ibegel')?`<em class="opibg" title="${esc(ibgTxt(h))}">🧨 IBEGEL${h.ibg?' '+fmt(h.ibg):''}</em>`:''}<span>${st==='pendente'?(h.agua!=='seca'?'💧':''):st==='carregado'?'✔':ST[st].n}${outros>0?' <i>+'+fmt(outros)+' '+esc(camsDoFuro(h).filter(c=>c!==meu).map(camCurto).join('+'))+'</i>':''}</span>${h.profProj!=null||h.obsCroqui?`<small class="opperf">${h.profProj!=null?'perf. '+fmt(h.profProj,1)+' m':''}${h.obsCroqui?' · '+esc(String(h.obsCroqui).replace(/_/g,' ')):''}</small>`:''}${h.med&&(h.profMed!=null||h.aguaM!=null)?`<small class="opperf opmd">📏 medido${h.aguaM?' · 💧 '+fmt(h.aguaM,1)+' m':''}</small>`:''}${h.oper&&st!=='pendente'?`<small class="opperf opnm">👷 ${esc(h.oper)}</small>`:''}</div>
     <input data-k="kg" class="${lim.some(x=>/^(kg|ks|pc)$/.test(x.k))?'lim':''}" inputmode="decimal" enterkeyhint="next" value="${v(kgM||null)}" placeholder="${kgProj(p,h)!=null?fmt(kgProj(p,h)):'kg'}" aria-label="Carga do furo ${esc(h.id)}">
     <input data-k="pm" class="${lim.some(x=>x.k==='pb')?'lim':''}" inputmode="decimal" enterkeyhint="next" value="${v(h.profMed)}" placeholder="${h.profProj!=null?v(h.profProj):'m'}" aria-label="Profundidade do furo ${esc(h.id)}">
     <input data-k="tp" class="${lim.some(x=>x.k==='tp')?'lim':''}" inputmode="decimal" enterkeyhint="next" value="${v(h.tampao)}" placeholder="${tampPad!=null?v(tampPad):'m'}" aria-label="Tampão do furo ${esc(h.id)}">
@@ -3920,7 +3960,7 @@ function tabOper(p){
   <div class="card op" style="padding:8px"><div class="opbar" style="margin-bottom:6px"><b>Croqui</b><span class="mut" style="margin-left:8px">toque no furo para lançar</span><button class="btn sm" id="opMT" style="margin-left:auto">${S.ui&&S.ui.opMapOff?'Mostrar ▾':'Esconder ▴'}</button></div>${S.ui&&S.ui.opMapOff?'':operMapaHTML(p,meu)}</div>
   ${amostrasHTML(p,dsC,meu)}
   <button class="btn ${operAdd?'pri':''}" id="opAdd" style="width:100%;min-height:58px;font-size:19px;font-weight:800;margin:0 0 8px;border:2px dashed #ffd43b">${operAdd?'👆 Toque no croqui onde fica o furo':'+ Furo extra do operador (XO)'}</button>
-  ${operAdd?`<div class="btns" style="margin:0 0 8px"><button class="btn" id="opAddJa" style="flex:1;min-height:52px">Pôr ao lado do último furo</button><button class="btn" id="opAddX" style="flex:1;min-height:52px">Cancelar</button></div>`:''}
+  ${operAdd?`<div class="btns" style="margin:0 0 8px"><button class="btn" id="opAddJa" style="flex:1;min-height:52px">Pôr ao lado do último furo</button><button class="btn" id="opAddX" style="flex:1;min-height:52px">Cancelar</button></div>`:''}${exclBotao(p,'opExc')}
   <div class="opbwrap"><div class="opbusca" id="opBusca"><span aria-hidden="true">🔍</span><input id="opBq" type="text" inputmode="${(S.ui&&S.ui.opBqTxt)?'text':'numeric'}" enterkeyhint="go" autocomplete="off" autocorrect="off" spellcheck="false" placeholder="Achar furo nº" value="${esc(operBusca)}" aria-label="Buscar furo pelo número"><button class="btn sm" id="opBqK" title="Trocar teclado">${(S.ui&&S.ui.opBqTxt)?'123':'ABC'}</button><button class="btn sm" id="opBqX" aria-label="Limpar busca" ${operBusca?'':'hidden'}>✕</button></div>
   <div class="opbres" id="opBres"></div></div>
   <div class="seg" id="opF" style="margin:4px 0 8px">${[['todos','Todos'],['pend','Pendentes'],['meus','Meus']].map(([k,t])=>`<button data-f="${k}" class="${operFiltro===k?'on':''}">${t}</button>`).join('')}</div>
@@ -3953,6 +3993,8 @@ function tabOper(p){
    if(operBusca)mostra();}
   $('#opAdd').onclick=()=>{if(operAdd)return;operAdd=true;if(S.ui&&S.ui.opMapOff){S.ui.opMapOff=false;save();}tabOper(p);const m=$('#opMap');if(m)m.scrollIntoView({block:'center'});};
   if($('#opAddJa'))$('#opAddJa').onclick=()=>operNovoFuro(p,meu,null);
+  if($('#opExc'))$('#opExc').onclick=()=>exclSheet(p,()=>tabOper(p));
+  document.querySelectorAll('[data-xo]').forEach(b=>b.onclick=ev=>{ev.stopPropagation();operNovoFuro(p,meu,null,p.holes[+b.dataset.xo]);});
   if($('#opAddX'))$('#opAddX').onclick=()=>{operAdd=false;tabOper(p);};
   if(operAdd&&$('#opMap'))$('#opMap').onclick=ev=>{const sv=$('#opMap'),g=operGeom;if(!g)return;const pt=sv.createSVGPoint();pt.x=ev.clientX;pt.y=ev.clientY;const q=pt.matrixTransform(sv.getScreenCTM().inverse());operNovoFuro(p,meu,{x:q.x-g.pad-g.off+g.minX,y:q.y-g.pad+g.minY});};
   document.querySelectorAll('[data-ds]').forEach(b=>b.onclick=()=>amostraApagar(p,b.dataset.ds));
@@ -3998,13 +4040,13 @@ function operSalvaLinha(p,row,meu){
   const cf=camFora(p,meu);if(cf&&!antes.includes(meu))setTimeout(()=>aviso(`<b>${esc(meu)}</b>: lançado x NF fora da tolerância (${esc(cf.txt)})`,true,{leve:true}),60);
 }
 // furo adicional (fora do projeto): nasce como EXn no ponto tocado do croqui, ou ao lado do último furo lançado
-function operNovoFuro(p,meu,pt){
-  const ult=[...p.holes].filter(h=>h.ts&&camsDoFuro(h).includes(meu)).sort((a,b)=>b.ts-a.ts)[0]||p.holes[p.holes.length-1]||{x:0,y:0};
-  const base=pt?maisPerto(p,pt.x,pt.y)||ult:ult;
-  // prefixo próprio XO- (extra do operador): nunca colide com furos do projeto nem com extras da medição
-  const ids=new Set(p.holes.map(h=>String(h.id).toUpperCase()));let k=1;while(ids.has('XO-'+k))k++;
-  const id='XO-'+k;
-  const h=pt?novoFuro(id,Math.round(pt.x*100)/100,Math.round(pt.y*100)/100,base.profProj):novoFuro(id,(base.x||0)+(p.esp||4)/2,(base.y||0)+1.5,base.profProj);
+function operNovoFuro(p,meu,pt,junto){
+  // "último" = o furo que eu lancei por último OU o último extra que eu criei (o mais recente dos dois)
+  const ultL=[...p.holes].filter(h=>h.ts&&camsDoFuro(h).includes(meu)).sort((a,b)=>b.ts-a.ts)[0];
+  const ultX=[...p.holes].filter(h=>ehExtraOp(h)&&h.criado).sort((a,b)=>b.criado-a.criado)[0];
+  const ult=junto||(ultX&&(!ultL||ultX.criado>ultL.ts)?ultX:ultL)||p.holes[p.holes.length-1]||{x:0,y:0};
+  // prefixo próprio XO- (extra do operador): nunca colide com furos do projeto nem com extras da medição (EX)
+  const h=criaExtra(p,'XO-',pt?null:ult,pt);
   h.obs='Furo extra do operador';histAdd(h,'Furo extra do operador criado ('+meu+')');h.por=meuNome()||meu;if(meuOper())h.oper=meuOper();
   p.holes.push(h);markP(p.id);markF(p.id,h.id);save();operAdd=false;operFiltro='todos';tabOper(p);
   const i=p.holes.length-1;setTimeout(()=>{const row=document.querySelector(`.opl[data-i="${i}"]`);if(row){row.scrollIntoView({block:'center'});row.classList.add('flash');const inp=row.querySelector('[data-k="kg"]');if(inp)inp.focus({preventScroll:true});}operMapaMarca(i);},80);
@@ -4014,7 +4056,8 @@ function operNovoFuro(p,meu,pt){
 const tampoPadrao=(p,h)=>{const a=h&&areaDe(p,h);if(a&&a.tampao!=null)return a.tampao;const ol=operLast();const mesma=!temAreas(p)||(ol.area||'')===((h&&h.area)||'');return (mesma?ol.tampao:null)??projDe(p,h).tampao??ol.tampao??null;};
 function operMais(p,i,meu){const h=p.holes[i];
   openSheet(`<h3>Furo ${esc(h.id)}<button class="btn sm" id="omX">Fechar</button></h3><p class="mut" style="margin:0 0 8px">${ST[h.status].n}${holeKg(h)?' · '+fmt(holeKg(h))+' kg':''}</p>
-  <div class="btns" style="flex-direction:column"><button class="btn" id="omRep" style="min-height:56px;font-size:18px">Não deu para carregar (repasse)</button><button class="btn" id="omAg" style="min-height:56px;font-size:18px">💧 ${h.agua==='seca'?'Furo com água':'Furo seco'}</button><button class="btn" id="omAll" style="min-height:56px;font-size:18px">Lançamento completo do furo</button></div>`);
+  <div class="btns" style="flex-direction:column"><button class="btn" id="omRep" style="min-height:56px;font-size:18px">Não deu para carregar (repasse)</button><button class="btn" id="omAg" style="min-height:56px;font-size:18px">💧 ${h.agua==='seca'?'Furo com água':'Furo seco'}</button><button class="btn" id="omAll" style="min-height:56px;font-size:18px">Lançamento completo do furo</button><button class="btn bad" id="omDel" style="min-height:50px">🗑 Excluir furo</button></div>`);
+  $('#omDel').onclick=()=>{closeSheet();excluirFuro(p,i,()=>tabOper(p));};
   $('#omX').onclick=closeSheet;
   const fim=t=>{histAdd(h,'Operador: '+t);h.ts=Date.now();h.por=meuNome()||meu;if(meuOper())h.oper=meuOper();markF(p.id,h.id);save();closeSheet();renderPoly();toast('Furo '+h.id+': '+t);};
   $('#omRep').onclick=()=>{pushUndo(p,[h],'furo '+h.id);h.status='repasse';fim('repasse');};
@@ -5054,6 +5097,7 @@ function relatorio(p,modo){
   L.push(`🕳️ Furos: ${r.total} | Carregados: ${r.st.carregado} | Pendentes: ${r.st.pendente}`);
   if(r.st.repasse||r.st.perdido)L.push(`🔁 Repasse: ${r.st.repasse} | Perdidos: ${r.st.perdido}`);
   {const pd=p.holes.filter(h=>h.status==='perdido');if(pd.length)L.push(`✖ Furos perdidos: ${pd.slice(0,40).map(h=>h.id).join(', ')}${pd.length>40?' …':''}`);}
+  {const ex=exclLista(p);if(ex.length)L.push(`🗑 Furos excluídos (fora dos totais): ${ex.slice(0,40).map(x=>x.id).join(', ')}${ex.length>40?' …':''}`);}
   if(r.st.nao){const nfu=p.holes.filter(h=>temLeg(h,'nao_furado')).length;L.push(`🟠 Não carregado: ${r.st.nao-nfu}${nfu?` | 🟣 Não furado: ${nfu}`:''}`);}
   L.push(`💧 Com água: ${r.agua}`);
   if(r.pmMed!=null)L.push(`📏 Prof. média medida: ${fmt(r.pmMed,1)} m (projeto ${fmt(r.ppMed,1)} m)`);
