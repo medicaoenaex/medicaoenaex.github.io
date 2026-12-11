@@ -1,0 +1,8 @@
+[{
+  "relation": ["delegate_permission/common.handle_all_urls"],
+  "target": {
+    "namespace": "android_app",
+    "package_name": "io.github.medicaoenaex.carregamento",
+    "sha256_cert_fingerprints": ["FF:2C:E6:DB:3B:F7:AC:D4:C1:32:28:44:5A:38:0B:C8:AA:56:70:95:03:A7:DE:6D:B9:44:9B:61:12:C0:8F:F6"]
+  }
+}]
