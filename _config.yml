@@ -1,0 +1,2 @@
+# Publica a pasta .well-known (assetlinks.json do APK Android do Carregamento)
+include: [".well-known"]
