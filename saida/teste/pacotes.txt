@@ -1,0 +1,4 @@
+package:com.google.android.overlay.googlewebview
+package:com.google.android.webview
+package:io.github.medicaoenaex.carregamento
+package:com.android.chrome
