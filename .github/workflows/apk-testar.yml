@@ -1,0 +1,45 @@
+# Instala o APK num celular simulado (Android 14) e tira prints. Só neste ramo.
+name: APK testar
+on:
+  push:
+    branches: [apk-android]
+    paths: ['saida/Carregamento.apk', '.github/workflows/apk-testar.yml']
+permissions:
+  contents: write
+jobs:
+  testar:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - name: KVM
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 34
+          target: google_apis
+          arch: x86_64
+          disable-animations: true
+          script: |
+            mkdir -p saida/teste
+            adb install saida/Carregamento.apk
+            adb shell pm list packages | grep -E "chrome|carregamento|webview" > saida/teste/pacotes.txt || true
+            adb shell 'echo "_ --disable-fre --no-default-browser-check --no-first-run" > /data/local/tmp/chrome-command-line' || true
+            adb shell am set-debug-app --persistent com.android.chrome || true
+            adb shell am start -n io.github.medicaoenaex.carregamento/com.google.androidbrowserhelper.trusted.LauncherActivity
+            sleep 8;  adb exec-out screencap -p > saida/teste/1-abrindo.png
+            sleep 30; adb exec-out screencap -p > saida/teste/2-aberto.png
+            adb shell dumpsys activity activities | grep -E "topResumedActivity|mResumedActivity" > saida/teste/atividade.txt || true
+            adb shell input keyevent KEYCODE_HOME; sleep 3
+            adb exec-out screencap -p > saida/teste/3-inicio.png
+            adb shell svc wifi disable; adb shell svc data disable; sleep 3
+            adb shell am start -n io.github.medicaoenaex.carregamento/com.google.androidbrowserhelper.trusted.LauncherActivity
+            sleep 15; adb exec-out screencap -p > saida/teste/4-sem-internet.png
+      - name: Guardar prints
+        if: always()
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898283+github-actions[bot]@users.noreply.github.com"
+          git add saida/teste && git commit -m "Prints do teste do APK [skip ci]" && git push
